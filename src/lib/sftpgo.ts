@@ -16,6 +16,10 @@ export function isSftpConfigured(): boolean {
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
+function sftpFetch(url: string, options: RequestInit = {}) {
+  return fetch(url, { ...options, signal: AbortSignal.timeout(15_000) });
+}
+
 async function getHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -37,7 +41,7 @@ async function getHeaders(): Promise<Record<string, string>> {
       const basicAuth = Buffer.from(`${SFTPGO_ADMIN_USER}:${SFTPGO_ADMIN_PASSWORD}`).toString(
         'base64',
       );
-      const tokenRes = await fetch(`${SFTPGO_API_URL}/token`, {
+      const tokenRes = await sftpFetch(`${SFTPGO_API_URL}/token`, {
         headers: { Authorization: `Basic ${basicAuth}` },
       });
       if (tokenRes.ok) {
@@ -116,7 +120,7 @@ export async function ensureSessionDirectories(sessionId: string): Promise<void>
 export async function sftpUserExists(username: string): Promise<boolean> {
   if (!SFTPGO_API_KEY && !SFTPGO_ADMIN_PASSWORD) return false;
   try {
-    const res = await fetch(`${SFTPGO_API_URL}/users/${encodeURIComponent(username)}`, {
+    const res = await sftpFetch(`${SFTPGO_API_URL}/users/${encodeURIComponent(username)}`, {
       method: 'GET',
       headers: await getHeaders(),
     });
@@ -130,7 +134,20 @@ export async function sftpUserExists(username: string): Promise<boolean> {
 /**
  * Creates or updates an SFTPGo virtual folder representing a session.
  */
-export async function ensureSftpFolder(sessionId: string, sessionName: string): Promise<string> {
+const pendingFolders = new Map<string, Promise<string>>();
+
+export function ensureSftpFolder(sessionId: string, sessionName: string): Promise<string> {
+  const key = `${sessionId}:${sessionName}`;
+  const existing = pendingFolders.get(key);
+  if (existing) return existing;
+  const pending = upsertSftpFolder(sessionId, sessionName).finally(() =>
+    pendingFolders.delete(key),
+  );
+  pendingFolders.set(key, pending);
+  return pending;
+}
+
+async function upsertSftpFolder(sessionId: string, sessionName: string): Promise<string> {
   const folderName = `session_${sessionId}`;
   const mappedPath = getSessionPhysicalPath(sessionId);
 
@@ -139,7 +156,7 @@ export async function ensureSftpFolder(sessionId: string, sessionName: string): 
   if (!SFTPGO_API_KEY && !SFTPGO_ADMIN_PASSWORD) return folderName;
 
   const headers = await getHeaders();
-  const checkRes = await fetch(`${SFTPGO_API_URL}/folders/${encodeURIComponent(folderName)}`, {
+  const checkRes = await sftpFetch(`${SFTPGO_API_URL}/folders/${encodeURIComponent(folderName)}`, {
     method: 'GET',
     headers,
   });
@@ -152,12 +169,12 @@ export async function ensureSftpFolder(sessionId: string, sessionName: string): 
 
   const upsertRes =
     checkRes.status === 200
-      ? await fetch(`${SFTPGO_API_URL}/folders/${encodeURIComponent(folderName)}`, {
+      ? await sftpFetch(`${SFTPGO_API_URL}/folders/${encodeURIComponent(folderName)}`, {
           method: 'PUT',
           headers,
           body: JSON.stringify(folderPayload),
         })
-      : await fetch(`${SFTPGO_API_URL}/folders`, {
+      : await sftpFetch(`${SFTPGO_API_URL}/folders`, {
           method: 'POST',
           headers,
           body: JSON.stringify(folderPayload),
@@ -187,6 +204,7 @@ export async function syncSftpUser(params: {
   password?: string;
   diskQuotaBytes: bigint | number;
   sessions: UserSessionMapping[];
+  isAdmin?: boolean;
 }): Promise<boolean> {
   if (!SFTPGO_API_KEY && !SFTPGO_ADMIN_PASSWORD) {
     console.warn(
@@ -214,16 +232,18 @@ export async function syncSftpUser(params: {
         '/': ['*'],
       },
       filters: {
-        file_patterns: [
-          {
-            path: '/',
-            allowed_patterns: [],
-            denied_patterns: ['index.php', '.htaccess'],
-            deny_policy: 1, // 1 = Hide: completely removed from directory listings and denied
-          },
-        ],
+        file_patterns: params.isAdmin
+          ? []
+          : [
+              {
+                path: '/',
+                allowed_patterns: [],
+                denied_patterns: ['index.php', '.htaccess'],
+                deny_policy: 1, // 1 = Hide: completely removed from directory listings and denied
+              },
+            ],
       },
-      quota_size: Number(diskQuotaBytes),
+      quota_size: params.isAdmin ? 0 : Number(diskQuotaBytes),
       virtual_folders: virtualFolders,
     };
 
@@ -233,7 +253,7 @@ export async function syncSftpUser(params: {
 
     const [exists, headers] = await Promise.all([sftpUserExists(username), getHeaders()]);
     if (exists) {
-      const res = await fetch(`${SFTPGO_API_URL}/users/${encodeURIComponent(username)}`, {
+      const res = await sftpFetch(`${SFTPGO_API_URL}/users/${encodeURIComponent(username)}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(userPayload),
@@ -250,7 +270,7 @@ export async function syncSftpUser(params: {
       if (!password) {
         userPayload.password = crypto.randomBytes(12).toString('hex');
       }
-      const res = await fetch(`${SFTPGO_API_URL}/users`, {
+      const res = await sftpFetch(`${SFTPGO_API_URL}/users`, {
         method: 'POST',
         headers,
         body: JSON.stringify(userPayload),

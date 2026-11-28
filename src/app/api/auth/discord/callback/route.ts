@@ -10,7 +10,7 @@ import {
   setSessionCookie,
   verifyOAuthState,
 } from '@/lib/auth';
-import { syncSftpUser } from '@/lib/sftpgo';
+import { resyncUserSftp } from '@/lib/sftp-credentials';
 import { launcherContext } from '@/lib/launcher-protocol';
 import { createLauncherCode, getAppOrigin, privateHeaders } from '@/lib/launcher-auth';
 
@@ -203,12 +203,7 @@ export async function GET(request: Request) {
 
       if (user.sftpUsername) {
         try {
-          await syncSftpUser({
-            username: user.sftpUsername,
-            password: generatedPassword,
-            diskQuotaBytes: user.diskQuotaBytes,
-            sessions: [],
-          });
+          await resyncUserSftp(user);
         } catch (sftpErr) {
           console.warn('[Discord OAuth] SFTP initial sync warning:', sftpErr);
         }
@@ -254,18 +249,9 @@ export async function GET(request: Request) {
       });
 
       // Sync SFTP only if the user already has sessions
-      if (user.sftpUsername && user.sessionMembers.length > 0) {
+      if (user.sftpUsername && (user.role === 'ADMIN' || user.sessionMembers.length > 0)) {
         try {
-          await syncSftpUser({
-            username: user.sftpUsername,
-            password: user.sftpPassword ? decryptSecret(user.sftpPassword) : undefined,
-            diskQuotaBytes: user.diskQuotaBytes,
-            sessions: user.sessionMembers.map((m) => ({
-              sessionId: m.session.id,
-              slug: m.session.slug,
-              sessionName: m.session.name,
-            })),
-          });
+          await resyncUserSftp(user);
         } catch (sftpErr) {
           console.warn('[Discord OAuth] SFTP sync warning for existing user:', sftpErr);
         }

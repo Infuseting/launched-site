@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { presenceFormValue } from '@/components/session-discord-presence';
 import type { SessionPresence } from '@/lib/discord-presence';
 import type { DashboardFormData, DashboardUser, SessionData } from '@/types/dashboard';
+import { parseSessionName } from '@/lib/session-name';
 
 export function useDashboardData() {
   const [data, setData] = useState<{ user: DashboardUser; sessions: SessionData[] } | null>(null);
@@ -22,6 +23,13 @@ export function useDashboardData() {
   const [sessionSaving, setSessionSaving] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const saveInFlight = useRef(false);
+  const [renameSession, setRenameSession] = useState<SessionData | null>(null);
+  const [renameName, setRenameName] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [renameSaving, setRenameSaving] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const renameInFlight = useRef(false);
+  const renameAbort = useRef<AbortController | null>(null);
 
   // Modals
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -83,6 +91,7 @@ export function useDashboardData() {
     void fetchDashboardData(controller.signal);
     return () => {
       controller.abort();
+      renameAbort.current?.abort();
       if (copyTimer.current) clearTimeout(copyTimer.current);
       if (toastTimer.current) clearTimeout(toastTimer.current);
     };
@@ -246,6 +255,67 @@ export function useDashboardData() {
     setSessionSaving(false);
   };
 
+  const openRename = (session: SessionData) => {
+    setRenameSession(session);
+    setRenameName(session.name);
+    setRenameError(null);
+    setSessionNotice(null);
+  };
+  const closeRename = () => {
+    if (!renameInFlight.current) setRenameSession(null);
+  };
+  const validateRename = () => {
+    try {
+      parseSessionName(renameName);
+      setRenameError(null);
+    } catch (error) {
+      setRenameError(errorMessage(error, 'Nom invalide'));
+    }
+  };
+  const handleRenameSession = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!renameSession || renameInFlight.current) return;
+    const controller = new AbortController();
+    try {
+      const name = parseSessionName(renameName);
+      renameInFlight.current = true;
+      renameAbort.current = controller;
+      setRenameSaving(true);
+      setRenameError(null);
+      const response = await authFetch(`/api/dashboard/sessions/${renameSession.id}/rename`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+        signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Le renommage a échoué');
+      if (controller.signal.aborted) return;
+      setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              sessions: previous.sessions.map((session) =>
+                session.id === renameSession.id
+                  ? { ...session, name: result.session.name, slug: result.session.slug }
+                  : session,
+              ),
+            }
+          : previous,
+      );
+      setRenameSession(null);
+      setSessionNotice(
+        `Session renommée en « ${result.session.name} ». Le dossier SFTP est maintenant /${result.session.slug}/.`,
+      );
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setRenameError(errorMessage(error, 'Impossible de renommer la session'));
+    } finally {
+      renameInFlight.current = false;
+      if (!controller.signal.aborted) setRenameSaving(false);
+    }
+  };
+
   const handleDeleteSession = async (session: SessionData) => {
     if (!confirm(`Supprimer la session "${session.name}" et ses fichiers ?`)) return;
     await mutate(`/api/dashboard/sessions/${session.id}`, { method: 'DELETE' }, () => {});
@@ -279,7 +349,13 @@ export function useDashboardData() {
 
   const handleTransferOwnership = async () => {
     if (!collaboratorSession || !transferUserId) return;
-    if (!confirm('Transférer la possession de cette session ? Vous deviendrez collaborateur.'))
+    if (
+      !confirm(
+        collaboratorSession.myRole === 'ADMIN'
+          ? 'Transférer la possession de cette session au membre sélectionné ?'
+          : 'Transférer la possession de cette session ? Vous deviendrez collaborateur.',
+      )
+    )
       return;
     await mutate(
       `/api/dashboard/sessions/${collaboratorSession.id}/transfer`,
@@ -356,6 +432,19 @@ export function useDashboardData() {
   };
 
   return {
+    renameSession,
+    renameName,
+    renameError,
+    renameSaving,
+    sessionNotice,
+    openRename,
+    closeRename,
+    validateRename,
+    handleRenameSession,
+    changeRenameName: (name: string) => {
+      setRenameName(name);
+      setRenameError(null);
+    },
     data,
     loading,
     error,

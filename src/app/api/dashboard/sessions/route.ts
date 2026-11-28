@@ -8,7 +8,8 @@ import { sessionLoaderUpdate } from '@/lib/session-loaders';
 import { parseAccessUpdate } from '@/lib/launcher-protocol';
 import { accessEntries } from '@/lib/launcher-auth';
 import { ensureSessionDirectories } from '@/lib/sftpgo';
-import { ensureUserSftpCredentials, resyncUserSftp } from '@/lib/sftp-credentials';
+import { sessionSlug } from '@/lib/session-name';
+import { ensureUserSftpCredentials, resyncUserSftp, resyncAdminSftp } from '@/lib/sftp-credentials';
 
 export async function POST(request: Request) {
   return withAuth(request, async (initialUser) => {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (ownedCount >= user.sessionLimit) {
+    if (user.role !== 'ADMIN' && ownedCount >= user.sessionLimit) {
       return NextResponse.json(
         {
           error: `Limite atteinte (${ownedCount}/${user.sessionLimit} sessions). Contactez un administrateur.`,
@@ -39,12 +40,7 @@ export async function POST(request: Request) {
     const presence = validateInput(() => parsePresenceUpdate(rawBody.discordPresence));
 
     // Generate unique slug
-    let baseSlug = validated.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
-    if (!baseSlug) baseSlug = 'session';
+    const baseSlug = sessionSlug(validated.name);
 
     let slug = baseSlug;
     let counter = 1;
@@ -103,7 +99,7 @@ export async function POST(request: Request) {
     await ensureSessionDirectories(session.id);
 
     // Resync user's SFTP folders
-    await resyncUserSftp(user);
+    await Promise.all([resyncUserSftp(user), resyncAdminSftp()]);
 
     return NextResponse.json({ success: true, session });
   });

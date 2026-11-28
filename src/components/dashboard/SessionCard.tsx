@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit3, Users, Trash2, Play, Link as LinkIcon } from 'lucide-react';
+import { Edit3, Users, Trash2, Play, CaseSensitive, Link as LinkIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SessionData } from '@/types/dashboard';
 
@@ -8,6 +8,7 @@ interface SessionCardProps {
   onEdit: (session: SessionData) => void;
   onOpenCollaborators: (session: SessionData) => void;
   onDelete: (session: SessionData) => void;
+  onRename: (session: SessionData) => void;
 }
 
 export const SessionCard: React.FC<SessionCardProps> = ({
@@ -15,8 +16,11 @@ export const SessionCard: React.FC<SessionCardProps> = ({
   onEdit,
   onOpenCollaborators,
   onDelete,
+  onRename,
 }) => {
   const isOwner = session.myRole === 'OWNER';
+  const isAdmin = session.myRole === 'ADMIN';
+  const canManage = isOwner || isAdmin;
   const loader = session.fabric
     ? `Fabric ${session.fabric}`
     : session.forge
@@ -29,9 +33,11 @@ export const SessionCard: React.FC<SessionCardProps> = ({
     <div className="bg-zinc-950 border border-white/10 rounded-xl p-5 flex flex-col justify-between space-y-4 hover:border-white/20 transition">
       <div>
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-bold text-white text-base">{session.name}</h3>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="max-w-full break-words font-bold text-white text-base">
+                {session.name}
+              </h3>
               <span
                 className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
                   isOwner
@@ -39,10 +45,12 @@ export const SessionCard: React.FC<SessionCardProps> = ({
                     : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
                 }`}
               >
-                {isOwner ? 'Propriétaire' : 'Collaborateur'}
+                {isAdmin ? 'Administrateur' : isOwner ? 'Propriétaire' : 'Collaborateur'}
               </span>
             </div>
-            <div className="text-xs text-zinc-500 font-mono mt-1">SFTP : /{session.slug}/</div>
+            <div className="break-all text-xs text-zinc-500 font-mono mt-1">
+              SFTP : /{session.slug}/
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -56,7 +64,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({
               <Edit3 className="w-4 h-4" />
             </button>
 
-            {isOwner && (
+            {canManage && (
               <>
                 <button
                   type="button"
@@ -108,6 +116,18 @@ export const SessionCard: React.FC<SessionCardProps> = ({
       <div className="pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-zinc-500 font-mono">
         <span className="break-all">Sync : {session.syncDir}</span>
         <div className="flex flex-wrap items-center gap-3">
+          {canManage && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="min-h-11"
+              onClick={() => onRename(session)}
+              aria-label={`Renommer : ${session.name}`}
+            >
+              <CaseSensitive data-icon="inline-start" aria-hidden="true" />
+              Renommer
+            </Button>
+          )}
           <span>RAM : {session.jvmArg}</span>
           <Button asChild size="sm" variant="ghost">
             <a

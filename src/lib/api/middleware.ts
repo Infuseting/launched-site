@@ -5,6 +5,11 @@ import { ValidationError } from '@/lib/validations/validator';
 import type { Session, SessionMember } from '@prisma/client';
 
 export type AuthenticatedUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+type SessionContext = {
+  user: AuthenticatedUser;
+  member: SessionMember | null;
+  session: Session;
+};
 
 export function handleApiError(error: unknown): NextResponse {
   if (error instanceof ValidationError) {
@@ -58,13 +63,14 @@ async function withSessionRole(
   request: Request,
   sessionId: string,
   requiredRole: 'OWNER' | null,
-  handler: (context: {
-    user: AuthenticatedUser;
-    member: SessionMember;
-    session: Session;
-  }) => Promise<NextResponse>,
+  handler: (context: SessionContext) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   return withAuth(request, async (user) => {
+    if (user.role === 'ADMIN') {
+      const session = await prisma.session.findUnique({ where: { id: sessionId } });
+      if (!session) return NextResponse.json({ error: 'Session introuvable' }, { status: 404 });
+      return handler({ user, member: null, session });
+    }
     const member = await prisma.sessionMember.findUnique({
       where: {
         userId_sessionId: {
@@ -100,26 +106,18 @@ async function withSessionRole(
 export function withSessionMember(
   request: Request,
   sessionId: string,
-  handler: (context: {
-    user: AuthenticatedUser;
-    member: SessionMember;
-    session: Session;
-  }) => Promise<NextResponse>,
+  handler: (context: SessionContext) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   return withSessionRole(request, sessionId, null, handler);
 }
 
 /**
- * Ensures the caller is strictly the OWNER of the requested session.
+ * Allows the session owner and global administrators to manage ownership operations.
  */
 export function withSessionOwner(
   request: Request,
   sessionId: string,
-  handler: (context: {
-    user: AuthenticatedUser;
-    member: SessionMember;
-    session: Session;
-  }) => Promise<NextResponse>,
+  handler: (context: SessionContext) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   return withSessionRole(request, sessionId, 'OWNER', handler);
 }

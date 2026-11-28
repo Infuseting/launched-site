@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { decryptSecret, getCurrentUser } from '@/lib/auth';
+import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { syncSftpUser } from '@/lib/sftpgo';
+import { ensureUserSftpCredentials, resyncUserSftp } from '@/lib/sftp-credentials';
 
 export const dynamic = 'force-dynamic';
 
@@ -134,17 +134,13 @@ export async function PUT(request: Request) {
       },
     });
 
-    if (updated.sftpUsername) {
-      await syncSftpUser({
-        username: updated.sftpUsername,
-        password: updated.sftpPassword ? decryptSecret(updated.sftpPassword) : undefined,
-        diskQuotaBytes: updated.diskQuotaBytes,
-        sessions: updated.sessionMembers.map((m) => ({
-          sessionId: m.session.id,
-          slug: m.session.slug,
-          sessionName: m.session.name,
-        })),
-      });
+    const sftpUser =
+      updated.role === 'ADMIN' ? (await ensureUserSftpCredentials(updated)).user : updated;
+    if (!(await resyncUserSftp(sftpUser))) {
+      return NextResponse.json(
+        { error: 'Compte mis à jour, mais la synchronisation SFTP a échoué. Réessayez.' },
+        { status: 502 },
+      );
     }
 
     return NextResponse.json({

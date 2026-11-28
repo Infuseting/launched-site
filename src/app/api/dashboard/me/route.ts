@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withAuth } from '@/lib/api/middleware';
-import { ensureUserSftpCredentials } from '@/lib/sftp-credentials';
+import { ensureUserSftpCredentials, resyncUserSftp } from '@/lib/sftp-credentials';
+import { isSftpConfigured } from '@/lib/sftpgo';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,24 +21,26 @@ export async function GET(request: Request) {
     }
 
     const { user, plainPassword } = await ensureUserSftpCredentials(initialUser);
+    if (user.role === 'ADMIN' && isSftpConfigured() && !(await resyncUserSftp(user))) {
+      return NextResponse.json(
+        { error: 'Les accès SFTP administrateur ne peuvent pas être synchronisés. Réessayez.' },
+        { status: 502 },
+      );
+    }
 
-    const [ownedCount, members] = await Promise.all([
+    const [ownedCount, accessibleSessions] = await Promise.all([
       prisma.sessionMember.count({
         where: { userId: user.id, role: 'OWNER' },
       }),
-      prisma.sessionMember.findMany({
-        where: { userId: user.id },
+      prisma.session.findMany({
+        where: user.role === 'ADMIN' ? {} : { members: { some: { userId: user.id } } },
         include: {
-          session: {
+          links: true,
+          access: true,
+          members: {
             include: {
-              links: true,
-              access: true,
-              members: {
-                include: {
-                  user: {
-                    select: { id: true, username: true, avatar: true },
-                  },
-                },
+              user: {
+                select: { id: true, username: true, avatar: true },
               },
             },
           },
@@ -48,8 +51,8 @@ export async function GET(request: Request) {
 
     const discordIds = [
       ...new Set(
-        members.flatMap((m) =>
-          m.session.access.flatMap((entry) => (entry.discordId ? [entry.discordId] : [])),
+        accessibleSessions.flatMap((session) =>
+          session.access.flatMap((entry) => (entry.discordId ? [entry.discordId] : [])),
         ),
       ),
     ];
@@ -60,16 +63,19 @@ export async function GET(request: Request) {
         })
       : [];
     const playersById = new Map(players.map((player) => [player.discordId, player]));
-    const sessions = members.map((m) => ({
-      ...m.session,
-      access: m.session.access.map((entry) => ({
+    const sessions = accessibleSessions.map((session) => ({
+      ...session,
+      access: session.access.map((entry) => ({
         ...entry,
         user: entry.discordId ? (playersById.get(entry.discordId) ?? null) : null,
       })),
-      myRole: m.role,
+      myRole:
+        user.role === 'ADMIN'
+          ? 'ADMIN'
+          : session.members.find((member) => member.userId === user.id)?.role,
     }));
 
-    const hasSessions = members.length > 0;
+    const hasSessions = accessibleSessions.length > 0 || user.role === 'ADMIN';
 
     return NextResponse.json({
       user: {
@@ -79,6 +85,7 @@ export async function GET(request: Request) {
         role: user.role,
         sessionLimit: user.sessionLimit,
         ownedSessionsCount: ownedCount,
+        accessibleSessionsCount: sessions.length,
         diskQuotaBytes: Number(user.diskQuotaBytes),
         sftp: hasSessions
           ? {

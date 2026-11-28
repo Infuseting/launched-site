@@ -73,7 +73,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  return withSessionOwner(request, id, async ({ user }) => {
+  return withSessionOwner(request, id, async () => {
     const { searchParams } = new URL(request.url);
     const targetUserId = searchParams.get('userId');
 
@@ -81,7 +81,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Identifiant utilisateur requis' }, { status: 400 });
     }
 
-    if (targetUserId === user.id) {
+    const targetMember = await prisma.sessionMember.findUnique({
+      where: { userId_sessionId: { userId: targetUserId, sessionId: id } },
+    });
+    if (!targetMember)
+      return NextResponse.json({ error: 'Collaborateur introuvable' }, { status: 404 });
+    if (targetMember.role === 'OWNER') {
       return NextResponse.json(
         {
           error:

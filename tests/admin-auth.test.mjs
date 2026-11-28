@@ -48,6 +48,8 @@ for (const [name, replacement] of Object.entries({
     'export const getCurrentUser = async (request) => globalThis.__adminAuth.getCurrentUser(request); export const decryptSecret = (value) => value;',
   '@/lib/prisma': 'export const prisma = globalThis.__adminAuth.prisma;',
   '@/lib/sftpgo': 'export const syncSftpUser = async () => true;',
+  '@/lib/sftp-credentials':
+    'export const resyncUserSftp = async () => true; export const ensureUserSftpCredentials = async (user) => ({user});',
 }))
   routeSource = routeSource.replace(`from '${name}'`, `from '${virtual(replacement)}'`);
 const handlers = await import(virtual(compile(routeSource)));

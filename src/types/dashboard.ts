@@ -37,7 +37,7 @@ export interface SessionData {
     discordId: string | null;
     user?: { username: string; avatar: string | null } | null;
   }[];
-  myRole: 'OWNER' | 'COLLABORATOR';
+  myRole: 'OWNER' | 'COLLABORATOR' | 'ADMIN';
   links: LinkItem[];
   members: MemberInfo[];
 }
@@ -49,6 +49,7 @@ export interface DashboardUser {
   role: string;
   sessionLimit: number;
   ownedSessionsCount: number;
+  accessibleSessionsCount: number;
   diskQuotaBytes: number;
   sftp: {
     host: string;

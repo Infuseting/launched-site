@@ -131,6 +131,9 @@ async function load(relative) {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const replacements = {
+    '@/lib/sftp-credentials': virtual(
+      'export const resyncUserSftp = async (user) => {if(user.role === "PLAYER") throw Error("Player must not get SFTP"); return true;};',
+    ),
     '@/lib/prisma': virtual('export const prisma = globalThis.__launcherTestDb;'),
     './prisma': virtual('export const prisma = globalThis.__launcherTestDb;'),
     'next/server': pathToFileURL(require.resolve('next/server')).href,
@@ -1012,4 +1015,39 @@ test('provisioning and metadata preserve a custom JPEG with the same size as the
   await writeFile(path.join(assets, 'background.jpg'), reference);
   await sftp.ensureSessionDirectories(session.id);
   await assert.rejects(readFile(path.join(assets, 'background.jpg')), { code: 'ENOENT' });
+});
+
+test('global admins can list and authorize unrelated private sessions in the launcher', async () => {
+  const previousRole = players[0].role;
+  try {
+    players[0].role = 'ADMIN';
+    sessions = [
+      {
+        id: 'admin-private',
+        slug: 'admin-private',
+        name: 'Private',
+        publicAccess: false,
+        access: [],
+        members: [],
+        links: [],
+      },
+    ];
+    resetToken();
+    const result = await (await list.GET(request('/sessions', authorized()))).json();
+    assert.equal(result.length, 1);
+    assert.equal(
+      (
+        await auth.authorizeSession(
+          request('/api/sessions/admin-private/sync', authorized()),
+          'admin-private',
+        )
+      ).session.id,
+      'admin-private',
+    );
+    assert.equal((await (await list.GET(request())).json()).length, 0);
+    players[0].role = 'PLAYER';
+    assert.equal((await (await list.GET(request('/sessions', authorized()))).json()).length, 0);
+  } finally {
+    players[0].role = previousRole;
+  }
 });

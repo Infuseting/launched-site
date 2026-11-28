@@ -5,6 +5,7 @@ import { encryptSecret } from '@/lib/auth';
 import { withAuth } from '@/lib/api/middleware';
 import { updatePasswordSchema } from '@/lib/validations/sftp.schema';
 import { syncSftpUser } from '@/lib/sftpgo';
+import { getUserSftpSessions } from '@/lib/sftp-credentials';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,20 +19,12 @@ export async function POST(request: Request) {
     const validated = updatePasswordSchema.parse(rawBody);
     const newPassword = validated.password || crypto.randomBytes(8).toString('hex');
 
-    const members = await prisma.sessionMember.findMany({
-      where: { userId: user.id },
-      include: { session: true },
-    });
-
     const sftpOk = await syncSftpUser({
       username: user.sftpUsername,
       password: newPassword,
       diskQuotaBytes: user.diskQuotaBytes,
-      sessions: members.map((m) => ({
-        sessionId: m.session.id,
-        slug: m.session.slug,
-        sessionName: m.session.name,
-      })),
+      sessions: await getUserSftpSessions(user),
+      isAdmin: user.role === 'ADMIN',
     });
 
     if (!sftpOk) {

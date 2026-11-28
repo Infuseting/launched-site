@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { decryptSecret, encryptSecret } from '@/lib/auth';
 import { syncSftpUser } from '@/lib/sftpgo';
+import type { Prisma } from '@prisma/client';
 
 interface UserWithSftp {
   id: string;
@@ -10,6 +11,7 @@ interface UserWithSftp {
   sftpUsername: string | null;
   sftpPassword: string | null;
   diskQuotaBytes: bigint;
+  role: string;
 }
 
 const PLACEHOLDER_SFTP_PASSWORD = 'dummy-encrypted-password';
@@ -49,26 +51,49 @@ export async function ensureUserSftpCredentials<T extends UserWithSftp>(
   return { user: { ...user, ...updated }, plainPassword };
 }
 
-export async function resyncUserSftp(user: {
+type SftpUser = {
   id: string;
   sftpUsername: string | null;
   sftpPassword: string | null;
   diskQuotaBytes: bigint;
-}): Promise<boolean> {
-  if (!user.sftpUsername) return true;
-  const members = await prisma.sessionMember.findMany({
-    where: { userId: user.id },
-    include: { session: true },
-  });
+  role: string;
+};
 
+/** Administrators mount every session; other users mount only their memberships. */
+export async function getUserSftpSessions(
+  user: Pick<SftpUser, 'id' | 'role'>,
+  db: Prisma.TransactionClient = prisma,
+) {
+  const sessions = await db.session.findMany({
+    where: user.role === 'ADMIN' ? {} : { members: { some: { userId: user.id } } },
+    select: { id: true, slug: true, name: true },
+    orderBy: { id: 'asc' },
+  });
+  return sessions.map((session) => ({
+    sessionId: session.id,
+    slug: session.slug,
+    sessionName: session.name,
+  }));
+}
+
+export async function resyncUserSftp(
+  user: SftpUser,
+  db: Prisma.TransactionClient = prisma,
+): Promise<boolean> {
+  if (!user.sftpUsername) return true;
   return syncSftpUser({
     username: user.sftpUsername,
     password: resolveStoredSftpPassword(user.sftpPassword),
     diskQuotaBytes: user.diskQuotaBytes,
-    sessions: members.map((m) => ({
-      sessionId: m.session.id,
-      slug: m.session.slug,
-      sessionName: m.session.name,
-    })),
+    sessions: await getUserSftpSessions(user, db),
+    isAdmin: user.role === 'ADMIN',
   });
+}
+
+/** Keep existing administrator mounts current when a session is created or removed. */
+export async function resyncAdminSftp(): Promise<boolean> {
+  const admins = await prisma.user.findMany({
+    where: { role: 'ADMIN', sftpUsername: { not: null } },
+  });
+  return (await Promise.all(admins.map((user) => resyncUserSftp(user)))).every(Boolean);
 }

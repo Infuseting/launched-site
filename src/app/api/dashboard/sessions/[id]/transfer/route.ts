@@ -10,15 +10,8 @@ const transferOwnerSchema = v.object({
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  return withSessionOwner(request, id, async ({ user }) => {
+  return withSessionOwner(request, id, async () => {
     const { newOwnerId } = transferOwnerSchema.parse(await request.json());
-
-    if (newOwnerId === user.id) {
-      return NextResponse.json(
-        { error: 'Vous êtes déjà propriétaire de cette session' },
-        { status: 400 },
-      );
-    }
 
     // Verify recipient is currently a member
     const recipientMember = await prisma.sessionMember.findUnique({
@@ -37,6 +30,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         { status: 400 },
       );
     }
+    if (recipientMember.role === 'OWNER') {
+      return NextResponse.json({ error: 'Cet utilisateur est déjà propriétaire' }, { status: 400 });
+    }
 
     // Verify recipient has free session quota
     const recipientOwnedCount = await prisma.sessionMember.count({
@@ -46,7 +42,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       },
     });
 
-    if (recipientOwnedCount >= recipientMember.user.sessionLimit) {
+    if (
+      recipientMember.user.role !== 'ADMIN' &&
+      recipientOwnedCount >= recipientMember.user.sessionLimit
+    ) {
       return NextResponse.json(
         {
           error: `Le destinataire a atteint son quota (${recipientOwnedCount}/${recipientMember.user.sessionLimit} sessions). Il ne peut pas recevoir la session.`,
@@ -55,8 +54,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       );
     }
 
-    // Atomic transfer: promote recipient to OWNER, demote caller to COLLABORATOR
+    // Demote the actual owner, including when an unrelated administrator initiates the transfer.
     await prisma.$transaction([
+      prisma.sessionMember.updateMany({
+        where: { sessionId: id, role: 'OWNER' },
+        data: { role: 'COLLABORATOR' },
+      }),
       prisma.sessionMember.update({
         where: {
           userId_sessionId: {
@@ -65,15 +68,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           },
         },
         data: { role: 'OWNER' },
-      }),
-      prisma.sessionMember.update({
-        where: {
-          userId_sessionId: {
-            userId: user.id,
-            sessionId: id,
-          },
-        },
-        data: { role: 'COLLABORATOR' },
       }),
     ]);
 

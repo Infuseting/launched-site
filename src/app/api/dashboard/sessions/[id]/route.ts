@@ -9,14 +9,25 @@ import { sessionLoaderUpdate } from '@/lib/session-loaders';
 import { parseAccessUpdate } from '@/lib/launcher-protocol';
 import { accessEntries } from '@/lib/launcher-auth';
 import { getSessionPhysicalPath } from '@/lib/sftpgo';
-import { resyncUserSftp } from '@/lib/sftp-credentials';
+import { resyncUserSftp, resyncAdminSftp } from '@/lib/sftp-credentials';
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  return withSessionMember(request, id, async () => {
+  return withSessionMember(request, id, async ({ user, member, session }) => {
     const rawBody = await request.json();
     const validated = updateSessionSchema.parse(rawBody);
+    if (validated.name !== undefined && validated.name !== session.name) {
+      const canRename = user.role === 'ADMIN' || member?.role === 'OWNER';
+      return NextResponse.json(
+        {
+          error: canRename
+            ? 'Utilisez le bouton Renommer pour modifier le nom et le lien de la session.'
+            : 'Seul le propriétaire ou un administrateur peut renommer cette session.',
+        },
+        { status: canRename ? 400 : 403 },
+      );
+    }
 
     const loaders = validateInput(() => sessionLoaderUpdate(rawBody));
     const access = validateInput(() => parseAccessUpdate(rawBody));
@@ -96,7 +107,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     }
 
     // Resync SFTP for each impacted member
-    await Promise.all(members.map((m) => resyncUserSftp(m.user)));
+    await Promise.all([...members.map((m) => resyncUserSftp(m.user)), resyncAdminSftp()]);
 
     return NextResponse.json({ success: true });
   });

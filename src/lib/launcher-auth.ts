@@ -153,8 +153,9 @@ export async function getLauncherUser(request: Request) {
 }
 
 export function visibleSessions(
-  user: { id: string; discordId: string } | null,
+  user: { id: string; discordId: string; role?: string } | null,
 ): Prisma.SessionWhereInput {
+  if (user?.role === 'ADMIN') return {};
   if (!user) return { publicAccess: true };
   return {
     OR: [

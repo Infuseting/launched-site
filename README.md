@@ -79,6 +79,19 @@ Les règles propres à la version Next.js installée sont dans `AGENTS.md` et
 
 ## Exploitation
 
+Le propriétaire d'une session et les administrateurs globaux disposent d'une action
+**Renommer** dans le tableau de bord. Elle met à jour le nom, le slug des liens et
+le chemin virtuel SFTP. Les fichiers restent dans le dossier de l'identifiant interne,
+et les membres et réglages sont conservés. Les anciens liens doivent être remplacés.
+Si la synchronisation SFTP échoue, le changement en base est annulé et les montages
+déjà modifiés sont restaurés.
+
+Les administrateurs globaux voient et gèrent toutes les sessions, même privées et
+sans adhésion. Leur propre compte SFTP monte tous les dossiers de session, sans quota
+ni filtre de noms de fichiers. Ces montages sont actualisés après une création,
+suppression, modification de rôle, rotation de mot de passe ou renommage. Une
+rétrogradation rétablit les seuls dossiers accessibles par appartenance.
+
 `npm run build` puis `npm start` lancent une version de production. Le Dockerfile
 et `docker-compose.yml` fournissent l'intégration PostgreSQL/SFTPGo ; le réseau
 externe `npm-network` doit déjà exister. Le conteneur applique actuellement

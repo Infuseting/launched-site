@@ -11,9 +11,20 @@ import { SessionCard } from '@/components/dashboard/SessionCard';
 import { CreateOrEditSessionModal } from '@/components/dashboard/CreateOrEditSessionModal';
 import { CollaboratorsModal } from '@/components/dashboard/CollaboratorsModal';
 import { SftpPasswordModal } from '@/components/dashboard/SftpPasswordModal';
+import { RenameSessionModal } from '@/components/dashboard/RenameSessionModal';
 
 export default function DashboardPage() {
   const {
+    renameSession,
+    renameName,
+    renameError,
+    renameSaving,
+    sessionNotice,
+    openRename,
+    closeRename,
+    validateRename,
+    handleRenameSession,
+    changeRenameName,
     data,
     loading,
     error,
@@ -123,7 +134,7 @@ export default function DashboardPage() {
   }
 
   const { user, sessions } = data;
-  const canCreateSession = user.ownedSessionsCount < user.sessionLimit;
+  const canCreateSession = user.role === 'ADMIN' || user.ownedSessionsCount < user.sessionLimit;
   const quotaGb = (user.diskQuotaBytes / 1024 ** 3).toFixed(0);
 
   return (
@@ -154,6 +165,11 @@ export default function DashboardPage() {
         />
 
         <section className="space-y-4">
+          {sessionNotice && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {sessionNotice}
+            </p>
+          )}
           {sessions.length === 0 ? (
             <div className="border border-dashed border-white/10 rounded-xl p-12 text-center">
               <Server className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
@@ -180,12 +196,24 @@ export default function DashboardPage() {
                   onEdit={openEdit}
                   onOpenCollaborators={setCollaboratorSession}
                   onDelete={handleDeleteSession}
+                  onRename={openRename}
                 />
               ))}
             </div>
           )}
         </section>
       </main>
+
+      <RenameSessionModal
+        session={renameSession}
+        name={renameName}
+        error={renameError}
+        saving={renameSaving}
+        onChange={changeRenameName}
+        onValidate={validateRename}
+        onSubmit={handleRenameSession}
+        onClose={closeRename}
+      />
 
       <CreateOrEditSessionModal
         isSaving={sessionSaving}
