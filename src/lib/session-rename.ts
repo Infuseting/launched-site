@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { resyncUserSftp } from '@/lib/sftp-credentials';
 import { sessionSlug } from '@/lib/session-name';
+import type { Prisma } from '@prisma/client';
 
 export class RenameSyncError extends Error {
   constructor() {
@@ -17,7 +18,12 @@ export class RenamePermissionError extends Error {
 }
 
 /** Change the public identity and SFTP mounts while retaining the immutable storage ID. */
-export async function renameSession(id: string, name: string, actorId: string) {
+export async function renameSession(
+  id: string,
+  name: string,
+  actorId: string,
+  settings: Prisma.SessionUpdateInput = {},
+) {
   let affected: Awaited<ReturnType<typeof prisma.user.findMany>> = [];
   try {
     return await prisma.$transaction(
@@ -38,7 +44,10 @@ export async function renameSession(id: string, name: string, actorId: string) {
         )
           throw new RenamePermissionError();
         const current = await tx.session.findUniqueOrThrow({ where: { id } });
-        if (current.name === name) return current;
+        if (current.name === name)
+          return Object.keys(settings).length
+            ? tx.session.update({ where: { id }, data: settings })
+            : current;
         const base = sessionSlug(name);
         let slug = base;
         let suffix = 1;
@@ -47,7 +56,10 @@ export async function renameSession(id: string, name: string, actorId: string) {
         ) {
           slug = `${base}-${suffix++}`;
         }
-        const updated = await tx.session.update({ where: { id }, data: { name, slug } });
+        const updated = await tx.session.update({
+          where: { id },
+          data: { ...settings, name, slug },
+        });
         affected = await tx.user.findMany({
           where: { OR: [{ role: 'ADMIN' }, { sessionMembers: { some: { sessionId: id } } }] },
         });

@@ -10,6 +10,8 @@ import { parseAccessUpdate } from '@/lib/launcher-protocol';
 import { accessEntries } from '@/lib/launcher-auth';
 import { getSessionPhysicalPath } from '@/lib/sftpgo';
 import { resyncUserSftp, resyncAdminSftp } from '@/lib/sftp-credentials';
+import { parseSessionName } from '@/lib/session-name';
+import { renameSession, RenamePermissionError, RenameSyncError } from '@/lib/session-rename';
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,17 +19,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   return withSessionMember(request, id, async ({ user, member, session }) => {
     const rawBody = await request.json();
     const validated = updateSessionSchema.parse(rawBody);
-    if (validated.name !== undefined && validated.name !== session.name) {
+    const renaming = validated.name !== undefined && validated.name !== session.name;
+    if (renaming) {
       const canRename = user.role === 'ADMIN' || member?.role === 'OWNER';
-      return NextResponse.json(
-        {
-          error: canRename
-            ? 'Utilisez le bouton Renommer pour modifier le nom et le lien de la session.'
-            : 'Seul le propriétaire ou un administrateur peut renommer cette session.',
-        },
-        { status: canRename ? 400 : 403 },
-      );
+      if (!canRename)
+        return NextResponse.json(
+          { error: 'Seul le propriétaire ou un administrateur peut renommer cette session.' },
+          { status: 403 },
+        );
     }
+    const name = renaming ? parseSessionName(validated.name) : session.name;
 
     const loaders = validateInput(() => sessionLoaderUpdate(rawBody));
     const access = validateInput(() => parseAccessUpdate(rawBody));
@@ -45,43 +46,54 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       };
     });
 
-    const updated = await prisma.session.update({
-      where: { id },
-      data: {
-        // Nested writes commit settings, access entries and links together.
-        ...(links ? { links: { deleteMany: {}, create: links } } : {}),
-        ...(validated.name ? { name: validated.name } : {}),
-        ...(validated.minecraft ? { minecraft: validated.minecraft } : {}),
-        ...loaders,
-        discordPresence: presence === null ? Prisma.DbNull : presence,
-        publicAccess: access.publicAccess,
-        ...(access.identifiers
-          ? {
-              access: {
-                deleteMany: { identifier: { notIn: access.identifiers } },
-                upsert: (await accessEntries(access.identifiers)).map((entry) => ({
-                  where: { sessionId_identifier: { sessionId: id, identifier: entry.identifier } },
-                  create: entry,
-                  update: {},
-                })),
-              },
-            }
-          : {}),
-        ...(validated.syncDir !== undefined ? { syncDir: validated.syncDir } : {}),
-        ...(validated.welcome !== undefined ? { welcome: validated.welcome } : {}),
-        ...(validated.jvmArg !== undefined ? { jvmArg: validated.jvmArg } : {}),
-        ...(validated.credits !== undefined ? { credits: validated.credits } : {}),
-        hostname:
-          validated.hostname !== undefined
-            ? validated.hostname
-              ? validated.hostname.trim()
-              : null
-            : undefined,
-        ...(validated.crack !== undefined ? { crack: Boolean(validated.crack) } : {}),
-      },
-    });
-
-    return NextResponse.json({ success: true, session: updated });
+    const data: Prisma.SessionUpdateInput = {
+      // Nested writes commit settings, access entries and links together.
+      ...(links ? { links: { deleteMany: {}, create: links } } : {}),
+      ...(validated.minecraft ? { minecraft: validated.minecraft } : {}),
+      ...loaders,
+      discordPresence: presence === null ? Prisma.DbNull : presence,
+      publicAccess: access.publicAccess,
+      ...(access.identifiers
+        ? {
+            access: {
+              deleteMany: { identifier: { notIn: access.identifiers } },
+              upsert: (await accessEntries(access.identifiers)).map((entry) => ({
+                where: { sessionId_identifier: { sessionId: id, identifier: entry.identifier } },
+                create: entry,
+                update: {},
+              })),
+            },
+          }
+        : {}),
+      ...(validated.syncDir !== undefined ? { syncDir: validated.syncDir } : {}),
+      ...(validated.welcome !== undefined ? { welcome: validated.welcome } : {}),
+      ...(validated.jvmArg !== undefined ? { jvmArg: validated.jvmArg } : {}),
+      ...(validated.credits !== undefined ? { credits: validated.credits } : {}),
+      hostname:
+        validated.hostname !== undefined
+          ? validated.hostname
+            ? validated.hostname.trim()
+            : null
+          : undefined,
+      ...(validated.crack !== undefined ? { crack: Boolean(validated.crack) } : {}),
+    };
+    try {
+      const updated = renaming
+        ? await renameSession(id, name, user.id, data)
+        : await prisma.session.update({ where: { id }, data });
+      return NextResponse.json({ success: true, session: updated });
+    } catch (error) {
+      if (error instanceof RenamePermissionError)
+        return NextResponse.json({ error: error.message }, { status: 403 });
+      if (error instanceof RenameSyncError)
+        return NextResponse.json({ error: error.message }, { status: 502 });
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002')
+        return NextResponse.json(
+          { error: 'Ce lien de session vient d’être utilisé. Réessayez.' },
+          { status: 409 },
+        );
+      throw error;
+    }
   });
 }
 

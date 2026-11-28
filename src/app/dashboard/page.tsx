@@ -11,20 +11,10 @@ import { SessionCard } from '@/components/dashboard/SessionCard';
 import { CreateOrEditSessionModal } from '@/components/dashboard/CreateOrEditSessionModal';
 import { CollaboratorsModal } from '@/components/dashboard/CollaboratorsModal';
 import { SftpPasswordModal } from '@/components/dashboard/SftpPasswordModal';
-import { RenameSessionModal } from '@/components/dashboard/RenameSessionModal';
 
 export default function DashboardPage() {
   const {
-    renameSession,
-    renameName,
-    renameError,
-    renameSaving,
     sessionNotice,
-    openRename,
-    closeRename,
-    validateRename,
-    handleRenameSession,
-    changeRenameName,
     data,
     loading,
     error,
@@ -54,8 +44,8 @@ export default function DashboardPage() {
     sessionSaving,
     sessionError,
     setFormData,
-    collabUsername,
-    setCollabUsername,
+    collabUsers,
+    setCollabUsers,
     collabError,
     transferUserId,
     setTransferUserId,
@@ -196,24 +186,12 @@ export default function DashboardPage() {
                   onEdit={openEdit}
                   onOpenCollaborators={setCollaboratorSession}
                   onDelete={handleDeleteSession}
-                  onRename={openRename}
                 />
               ))}
             </div>
           )}
         </section>
       </main>
-
-      <RenameSessionModal
-        session={renameSession}
-        name={renameName}
-        error={renameError}
-        saving={renameSaving}
-        onChange={changeRenameName}
-        onValidate={validateRename}
-        onSubmit={handleRenameSession}
-        onClose={closeRename}
-      />
 
       <CreateOrEditSessionModal
         isSaving={sessionSaving}
@@ -237,11 +215,19 @@ export default function DashboardPage() {
       />
 
       <CollaboratorsModal
+        key={collaboratorSession?.id ?? 'closed'}
+        searchUsers={async (query, signal) => {
+          const response = await authFetch(`/api/dashboard/users?q=${encodeURIComponent(query)}`, {
+            signal,
+          });
+          if (!response.ok) throw new Error('Recherche indisponible');
+          return response.json();
+        }}
         session={collaboratorSession}
-        collabUsername={collabUsername}
+        collabUsers={collabUsers}
         collabError={collabError}
         transferUserId={transferUserId}
-        onUsernameChange={setCollabUsername}
+        onCollaboratorChange={setCollabUsers}
         onTransferUserIdChange={setTransferUserId}
         onAddCollaborator={handleAddCollaborator}
         onRemoveCollaborator={handleRemoveCollaborator}

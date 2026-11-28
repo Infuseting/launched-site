@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useState } from 'react';
 import { LoaderCircle, Plus, UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -39,6 +39,11 @@ interface Props {
   value: DiscordAccessUser[];
   onChange: (users: DiscordAccessUser[]) => void;
   searchUsers: (query: string, signal: AbortSignal) => Promise<SearchResult>;
+  fieldLabel?: string;
+  description?: string;
+  maxSelected?: number;
+  allowUnknownIds?: boolean;
+  minSearchLength?: number;
 }
 
 const label = (user: DiscordAccessUser) => user.username ?? user.identifier;
@@ -56,16 +61,28 @@ function UserAvatar({ user }: { user: DiscordAccessUser }) {
   );
 }
 
-export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
+export function DiscordUserSelect({
+  value,
+  onChange,
+  searchUsers,
+  fieldLabel = 'Comptes Discord autorisés',
+  description,
+  maxSelected = 500,
+  allowUnknownIds = true,
+  minSearchLength = 3,
+}: Props) {
+  const inputId = useId();
+  const helpId = `${inputId}-help`;
   const anchor = useComboboxAnchor();
   const [input, setInput] = useState('');
+  const [open, setOpen] = useState(false);
   const [result, setResult] = useState<SearchResult & { query: string; error?: string }>({
     query: '',
     users: [],
     hasMore: false,
   });
   const query = input.trim().replace(/^@/, '');
-  const canSearch = query.length >= 3;
+  const canSearch = query.length >= minSearchLength;
   const loading = canSearch && result.query !== query;
   const current = result.query === query ? result : null;
   const search = useEffectEvent(searchUsers);
@@ -73,25 +90,28 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
   useEffect(() => {
     if (!canSearch) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await search(query, controller.signal);
-        if (!controller.signal.aborted) setResult({ ...response, query });
-      } catch {
-        if (!controller.signal.aborted)
-          setResult({
-            query,
-            users: [],
-            hasMore: false,
-            error: 'Recherche indisponible. Réessayez ou ajoutez un ID Discord.',
-          });
-      }
-    }, 250);
+    const timer = setTimeout(
+      async () => {
+        try {
+          const response = await search(query, controller.signal);
+          if (!controller.signal.aborted) setResult({ ...response, query });
+        } catch {
+          if (!controller.signal.aborted)
+            setResult({
+              query,
+              users: [],
+              hasMore: false,
+              error: 'Recherche indisponible. Réessayez dans un instant.',
+            });
+        }
+      },
+      minSearchLength === 0 ? 0 : 250,
+    );
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, canSearch]);
+  }, [query, canSearch, minSearchLength]);
 
   const items: DiscordAccessUser[] = (canSearch ? (current?.users ?? []) : []).map((user) => ({
     ...user,
@@ -99,7 +119,7 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
   }));
   const isDiscordId = /^\d{17,20}$/.test(query);
   const manualId =
-    isDiscordId && !loading && !items.some((user) => user.discordId === query)
+    allowUnknownIds && isDiscordId && !loading && !items.some((user) => user.discordId === query)
       ? { identifier: query, discordId: query, username: null, avatar: null }
       : null;
   if (manualId) items.push(manualId);
@@ -108,13 +128,17 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
   if (loading) status = 'Recherche des comptes…';
   else if (canSearch && current?.error) status = current.error;
   else if (canSearch && !items.length)
-    status = 'Aucun compte trouvé. Vous pouvez ajouter son ID Discord.';
+    status = allowUnknownIds
+      ? 'Aucun compte trouvé. Vous pouvez ajouter son ID Discord.'
+      : 'Aucun compte disponible ne correspond à votre recherche.';
 
   return (
     <Field>
-      <FieldLabel htmlFor="session-discord-users">Comptes Discord autorisés</FieldLabel>
+      <FieldLabel htmlFor={inputId}>{fieldLabel}</FieldLabel>
       <Combobox
         multiple
+        open={open}
+        onOpenChange={setOpen}
         items={items}
         filter={null}
         value={value}
@@ -128,7 +152,10 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
             details.cancel();
             return;
           }
-          if (users.length <= 500) onChange(users);
+          if (maxSelected === 1) {
+            onChange(users.slice(-1));
+            setOpen(false);
+          } else if (users.length <= maxSelected) onChange(users);
           setInput('');
         }}
       >
@@ -154,10 +181,10 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
             ))}
           </ComboboxValue>
           <ComboboxChipsInput
-            id="session-discord-users"
-            aria-label="Comptes Discord autorisés"
+            id={inputId}
+            aria-label={fieldLabel}
             placeholder="Pseudo ou ID Discord…"
-            aria-describedby="session-discord-help"
+            aria-describedby={helpId}
             aria-busy={loading}
             maxLength={100}
             className="min-h-8 min-w-36"
@@ -185,7 +212,9 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
                   key={user.identifier}
                   value={user}
                   disabled={
-                    value.length >= 500 && !value.some((selected) => sameUser(user, selected))
+                    maxSelected > 1 &&
+                    value.length >= maxSelected &&
+                    !value.some((selected) => sameUser(user, selected))
                   }
                   className="min-h-12 px-3 py-2"
                 >
@@ -209,10 +238,12 @@ export function DiscordUserSelect({ value, onChange, searchUsers }: Props) {
           ) : null}
         </ComboboxContent>
       </Combobox>
-      <FieldDescription id="session-discord-help">
-        Recherchez un compte avec au moins 3 caractères, ou collez un ID Discord, même avant sa
-        première connexion.
-        {value.length ? ` ${value.length}/500 comptes sélectionnés.` : ''}
+      <FieldDescription id={helpId}>
+        {description ??
+          'Recherchez un compte avec au moins 3 caractères, ou collez un ID Discord, même avant sa première connexion.'}
+        {maxSelected > 1 && value.length
+          ? ` ${value.length}/${maxSelected} comptes sélectionnés.`
+          : ''}
       </FieldDescription>
     </Field>
   );

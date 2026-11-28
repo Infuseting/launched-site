@@ -79,8 +79,8 @@ Les règles propres à la version Next.js installée sont dans `AGENTS.md` et
 
 ## Exploitation
 
-Le propriétaire d'une session et les administrateurs globaux disposent d'une action
-**Renommer** dans le tableau de bord. Elle met à jour le nom, le slug des liens et
+Le propriétaire d'une session et les administrateurs globaux peuvent modifier le champ
+**Nom de la session** dans le formulaire de modification. L'enregistrement met à jour le nom, le slug des liens et
 le chemin virtuel SFTP. Les fichiers restent dans le dossier de l'identifiant interne,
 et les membres et réglages sont conservés. Les anciens liens doivent être remplacés.
 Si la synchronisation SFTP échoue, le changement en base est annulé et les montages
@@ -91,6 +91,10 @@ sans adhésion. Leur propre compte SFTP monte tous les dossiers de session, sans
 ni filtre de noms de fichiers. Ces montages sont actualisés après une création,
 suppression, modification de rôle, rotation de mot de passe ou renommage. Une
 rétrogradation rétablit les seuls dossiers accessibles par appartenance.
+
+Les messages et confirmations du tableau de bord et de l'administration utilisent les
+modales intégrées au site. Une annulation ou un changement de page ne confirme jamais
+une suppression, un retrait de collaborateur ou un transfert.
 
 `npm run build` puis `npm start` lancent une version de production. Le Dockerfile
 et `docker-compose.yml` fournissent l'intégration PostgreSQL/SFTPGo ; le réseau
@@ -116,3 +120,8 @@ alertes. Ne pas appliquer d'override majeur transitoire sans valider la généra
 du client, les migrations et les opérations PostgreSQL/SFTPGo. Relancer `npm audit`
 au moment de la livraison : ce résultat décrit les dépendances installées, pas
 une garantie générale d'absence de vulnérabilités.
+
+Les sélecteurs Discord sont communs aux comptes autorisés, aux collaborateurs et au transfert
+de propriété : pseudo, avatar et ID identifient le compte sélectionné. Un collaborateur doit
+déjà s’être connecté au site ; le transfert propose uniquement les collaborateurs actuels.
+Les listes de joueurs autorisés conservent la possibilité d’ajouter un ID avant sa première connexion.

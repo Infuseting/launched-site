@@ -2,14 +2,21 @@ import { DashboardModal, DashboardModalHeader } from './DashboardModal';
 import Image from 'next/image';
 import React from 'react';
 import { ArrowRightLeft } from 'lucide-react';
+import {
+  DiscordUserSelect,
+  type DiscordAccessUser,
+  type SearchResult,
+} from '@/components/discord-user-select';
+import { Button } from '@/components/ui/button';
 import type { SessionData } from '@/types/dashboard';
 
 interface CollaboratorsModalProps {
   session: SessionData | null;
-  collabUsername: string;
+  collabUsers: DiscordAccessUser[];
+  searchUsers: (query: string, signal: AbortSignal) => Promise<SearchResult>;
   collabError: string | null;
   transferUserId: string;
-  onUsernameChange: (name: string) => void;
+  onCollaboratorChange: (users: DiscordAccessUser[]) => void;
   onTransferUserIdChange: (userId: string) => void;
   onAddCollaborator: (e: React.FormEvent) => Promise<void>;
   onRemoveCollaborator: (userId: string) => Promise<void>;
@@ -19,10 +26,11 @@ interface CollaboratorsModalProps {
 
 export const CollaboratorsModal: React.FC<CollaboratorsModalProps> = ({
   session,
-  collabUsername,
+  collabUsers,
+  searchUsers,
   collabError,
   transferUserId,
-  onUsernameChange,
+  onCollaboratorChange,
   onTransferUserIdChange,
   onAddCollaborator,
   onRemoveCollaborator,
@@ -30,35 +38,43 @@ export const CollaboratorsModal: React.FC<CollaboratorsModalProps> = ({
   onClose,
 }) => {
   if (!session) return null;
+  const eligibleMembers = session.members.filter((member) => member.role === 'COLLABORATOR');
+  const memberOption = ({ user }: (typeof session.members)[number]): DiscordAccessUser => ({
+    identifier: user.discordId,
+    discordId: user.discordId,
+    username: user.username,
+    avatar: user.avatar,
+  });
+  const transferMember = eligibleMembers.find((member) => member.user.id === transferUserId);
 
   return (
     <DashboardModal
       open={Boolean(session)}
       onClose={onClose}
-      className="bg-zinc-950 border border-white/10 rounded-xl max-w-md w-full p-6 space-y-5 text-xs"
+      className="bg-zinc-950 border border-white/10 rounded-xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5 text-xs"
     >
       <DashboardModalHeader title={`Collaborateurs : ${session.name}`} onClose={onClose} />
 
       <form onSubmit={onAddCollaborator} className="space-y-2">
-        <label htmlFor="collaborator-name" className="block text-zinc-400 font-medium">
-          Inviter un membre (pseudo Discord)
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            placeholder="Pseudo Discord..."
-            id="collaborator-name"
-            value={collabUsername}
-            onChange={(e) => onUsernameChange(e.target.value)}
-            className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg cursor-pointer"
-          >
-            Ajouter
-          </button>
-        </div>
+        <DiscordUserSelect
+          fieldLabel="Ajouter un collaborateur"
+          description="Recherchez un pseudo ou un ID Discord (3 caractères minimum), puis sélectionnez un compte déjà connecté au site. Il aura accès aux réglages et aux fichiers SFTP."
+          value={collabUsers}
+          onChange={onCollaboratorChange}
+          maxSelected={1}
+          allowUnknownIds={false}
+          searchUsers={async (query, signal) => {
+            const result = await searchUsers(query, signal);
+            const existingIds = new Set(session.members.map((member) => member.user.discordId));
+            return {
+              ...result,
+              users: result.users.filter((user) => !existingIds.has(user.discordId)),
+            };
+          }}
+        />
+        <Button type="submit" className="min-h-11" disabled={!collabUsers[0]?.discordId}>
+          Ajouter
+        </Button>
         {collabError && (
           <p role="alert" className="text-red-400">
             {collabError}
@@ -70,8 +86,8 @@ export const CollaboratorsModal: React.FC<CollaboratorsModalProps> = ({
         <p className="block text-zinc-400 font-medium">Membres ({session.members.length})</p>
         <div className="divide-y divide-white/5 border border-white/10 rounded-lg overflow-hidden bg-white/[0.02]">
           {session.members.map((m) => (
-            <div key={m.user.id} className="p-3 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+            <div key={m.user.id} className="p-3 flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {m.user.avatar && (
                   <Image
                     src={m.user.avatar}
@@ -82,8 +98,8 @@ export const CollaboratorsModal: React.FC<CollaboratorsModalProps> = ({
                     className="w-6 h-6 rounded-full"
                   />
                 )}
-                <div>
-                  <div className="font-semibold text-white">{m.user.username}</div>
+                <div className="min-w-0">
+                  <div className="break-words font-semibold text-white">{m.user.username}</div>
                   <div className="text-[10px] text-zinc-500">
                     {m.role === 'OWNER' ? 'Propriétaire' : 'Collaborateur (accès SFTP)'}
                   </div>
@@ -111,33 +127,51 @@ export const CollaboratorsModal: React.FC<CollaboratorsModalProps> = ({
           <span>Transférer la possession</span>
         </div>
         <p className="text-[11px] text-zinc-500">
-          La session sera décomptée du quota du destinataire. Vous deviendrez collaborateur.
+          La session sera décomptée du quota du destinataire.
+          {session.myRole !== 'ADMIN' ? ' Vous deviendrez collaborateur.' : ''}
         </p>
-        <div className="flex gap-2">
-          <select
-            aria-label="Nouveau propriétaire"
-            value={transferUserId}
-            onChange={(e) => onTransferUserIdChange(e.target.value)}
-            className="flex-1 bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
-          >
-            <option value="">Choisir un collaborateur...</option>
-            {session.members
-              .filter((m) => m.role !== 'OWNER')
-              .map((m) => (
-                <option key={m.user.id} value={m.user.id}>
-                  {m.user.username}
-                </option>
-              ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => void onTransferOwnership()}
-            disabled={!transferUserId}
-            className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white font-medium rounded-lg disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            Transférer
-          </button>
-        </div>
+        {eligibleMembers.length ? (
+          <div className="space-y-3">
+            <DiscordUserSelect
+              key={eligibleMembers.map((member) => member.user.id).join(',')}
+              fieldLabel="Nouveau propriétaire"
+              description="Choisissez un collaborateur actuel de la session."
+              value={transferMember ? [memberOption(transferMember)] : []}
+              onChange={(selected) =>
+                onTransferUserIdChange(
+                  eligibleMembers.find((member) => member.user.discordId === selected[0]?.discordId)
+                    ?.user.id ?? '',
+                )
+              }
+              maxSelected={1}
+              allowUnknownIds={false}
+              minSearchLength={0}
+              searchUsers={async (query) => ({
+                users: eligibleMembers
+                  .filter(
+                    ({ user }) =>
+                      user.username.toLowerCase().includes(query.toLowerCase()) ||
+                      user.discordId.includes(query),
+                  )
+                  .map(({ user }) => user),
+                hasMore: false,
+              })}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11"
+              onClick={() => void onTransferOwnership()}
+              disabled={!transferMember}
+            >
+              Transférer
+            </Button>
+          </div>
+        ) : (
+          <p className="text-muted-foreground">
+            Ajoutez d’abord un collaborateur pour lui transférer la session.
+          </p>
+        )}
       </div>
     </DashboardModal>
   );

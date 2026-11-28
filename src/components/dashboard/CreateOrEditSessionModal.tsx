@@ -65,15 +65,17 @@ export const CreateOrEditSessionModal: React.FC<CreateOrEditSessionModalProps> =
                 required
                 placeholder="Ex: Survie Moddée"
                 value={formData.name}
-                readOnly={Boolean(editSession)}
+                readOnly={editSession?.myRole === 'COLLABORATOR'}
+                maxLength={80}
                 aria-describedby={editSession ? 'session-name-help' : undefined}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
               />
               {editSession && (
                 <p id="session-name-help" className="mt-1 text-muted-foreground">
-                  Le propriétaire ou un administrateur peut utiliser le bouton Renommer sur la
-                  session.
+                  {editSession.myRole === 'COLLABORATOR'
+                    ? 'Seuls le propriétaire et un administrateur peuvent modifier le nom.'
+                    : 'Modifier ce nom met aussi à jour le lien de la session et le chemin SFTP. Les fichiers sont conservés.'}
                 </p>
               )}
             </div>

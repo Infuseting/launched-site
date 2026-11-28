@@ -40,7 +40,7 @@ export async function GET(request: Request) {
           members: {
             include: {
               user: {
-                select: { id: true, username: true, avatar: true },
+                select: { id: true, discordId: true, username: true, avatar: true },
               },
             },
           },

@@ -1,6 +1,7 @@
 'use client';
 
 import { authFetch, errorMessage } from '@/lib/browser-auth';
+import { useAppDialogs } from '@/components/AppDialogProvider';
 
 import Image from 'next/image';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -21,6 +22,7 @@ interface AdminUser {
 }
 
 export default function AdminPage() {
+  const { showMessage, confirmAction } = useAppDialogs();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,10 +75,13 @@ export default function AdminPage() {
         await fetchUsers();
       } else {
         const err = await res.json();
-        alert(err.error || 'Erreur lors de la mise à jour');
+        await showMessage(err.error || 'Erreur lors de la mise à jour', 'Mise à jour impossible');
       }
     } catch (err) {
-      alert(errorMessage(err, 'Impossible de mettre à jour cet utilisateur'));
+      await showMessage(
+        errorMessage(err, 'Impossible de mettre à jour cet utilisateur'),
+        'Mise à jour impossible',
+      );
     }
   };
 
@@ -284,18 +289,21 @@ export default function AdminPage() {
                           </span>
                         ) : (
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               const targetRole = u.role === 'ADMIN' ? 'CREATOR' : 'ADMIN';
                               const actionLabel =
                                 targetRole === 'ADMIN'
                                   ? 'promouvoir en Administrateur'
                                   : 'rétrograder en Créateur';
                               if (
-                                window.confirm(
-                                  `Êtes-vous sûr de vouloir ${actionLabel} "${u.username}" ?`,
-                                )
+                                await confirmAction({
+                                  title: 'Modifier les droits',
+                                  message: `Voulez-vous ${actionLabel} « ${u.username} » ? ${targetRole === 'ADMIN' ? 'Ce compte aura accès à toutes les sessions et à tous leurs dossiers SFTP.' : 'Ce compte conservera uniquement les accès de ses propres sessions et collaborations.'}`,
+                                  confirmLabel:
+                                    targetRole === 'ADMIN' ? 'Promouvoir' : 'Rétrograder',
+                                })
                               ) {
-                                handleUpdateUser(u.id, { role: targetRole });
+                                await handleUpdateUser(u.id, { role: targetRole });
                               }
                             }}
                             className={`text-[11px] px-2.5 py-1 rounded border transition font-medium cursor-pointer ${

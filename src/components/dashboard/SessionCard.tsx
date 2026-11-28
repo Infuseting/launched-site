@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit3, Users, Trash2, Play, CaseSensitive, Link as LinkIcon } from 'lucide-react';
+import { Edit3, Users, Trash2, Play, Link as LinkIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SessionData } from '@/types/dashboard';
 
@@ -8,7 +8,6 @@ interface SessionCardProps {
   onEdit: (session: SessionData) => void;
   onOpenCollaborators: (session: SessionData) => void;
   onDelete: (session: SessionData) => void;
-  onRename: (session: SessionData) => void;
 }
 
 export const SessionCard: React.FC<SessionCardProps> = ({
@@ -16,7 +15,6 @@ export const SessionCard: React.FC<SessionCardProps> = ({
   onEdit,
   onOpenCollaborators,
   onDelete,
-  onRename,
 }) => {
   const isOwner = session.myRole === 'OWNER';
   const isAdmin = session.myRole === 'ADMIN';
@@ -116,18 +114,6 @@ export const SessionCard: React.FC<SessionCardProps> = ({
       <div className="pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-zinc-500 font-mono">
         <span className="break-all">Sync : {session.syncDir}</span>
         <div className="flex flex-wrap items-center gap-3">
-          {canManage && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="min-h-11"
-              onClick={() => onRename(session)}
-              aria-label={`Renommer : ${session.name}`}
-            >
-              <CaseSensitive data-icon="inline-start" aria-hidden="true" />
-              Renommer
-            </Button>
-          )}
           <span>RAM : {session.jvmArg}</span>
           <Button asChild size="sm" variant="ghost">
             <a

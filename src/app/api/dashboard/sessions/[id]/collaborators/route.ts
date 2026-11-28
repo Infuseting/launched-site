@@ -11,20 +11,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const rawBody = await request.json();
     const validated = addCollaboratorSchema.parse(rawBody);
 
-    // Find target user
-    const targetUser = await prisma.user.findFirst({
-      where: {
-        username: {
-          equals: validated.username,
-          mode: 'insensitive',
-        },
-      },
-    });
+    if (!/^\d{17,20}$/.test(validated.discordId)) {
+      return NextResponse.json(
+        { error: 'Sélectionnez un compte Discord valide.' },
+        { status: 400 },
+      );
+    }
+    const targetUser = await prisma.user.findUnique({ where: { discordId: validated.discordId } });
 
     if (!targetUser) {
       return NextResponse.json(
         {
-          error: `Aucun utilisateur trouvé avec le pseudo "${validated.username}" (l'utilisateur doit s'être connecté au moins une fois au site)`,
+          error:
+            'Ce compte Discord doit s’être connecté au moins une fois au site avant de devenir collaborateur.',
         },
         { status: 404 },
       );

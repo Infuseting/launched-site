@@ -74,6 +74,10 @@ const db = {
       members
         .filter((m) => match(m, where))
         .map((m) => ({ ...m, user: userRow(users.find((u) => u.id === m.userId)) })),
+    create: async ({ data }) => {
+      members.push({ ...data });
+      return data;
+    },
     count: async ({ where }) => members.filter((m) => match(m, where)).length,
     updateMany: async ({ where, data }) => {
       for (const m of members) if (match(m, where)) Object.assign(m, data);
@@ -165,6 +169,9 @@ async function load(relative) {
 const rename = await import(await load('src/app/api/dashboard/sessions/[id]/rename/route.ts'));
 const settings = await import(await load('src/app/api/dashboard/sessions/[id]/route.ts'));
 const transfer = await import(await load('src/app/api/dashboard/sessions/[id]/transfer/route.ts'));
+const collaborators = await import(
+  await load('src/app/api/dashboard/sessions/[id]/collaborators/route.ts')
+);
 const dashboard = await import(await load('src/app/api/dashboard/me/route.ts'));
 const credentials = await import(await load('src/lib/sftp-credentials.ts'));
 const password = await import(await load('src/app/api/dashboard/password/route.ts'));
@@ -262,6 +269,47 @@ test('collaborators cannot bypass rename restrictions through the general settin
   );
   assert.equal((await settings.PUT(request({ welcome: 'Autorisé' }, 'PUT'), params())).status, 200);
   assert.equal(sessions[0].name, 'Ancien nom');
+});
+
+test('editing the name in the session form saves the complete identity and settings together', async () => {
+  const response = await settings.PUT(
+    request({ name: 'Nouveau nom', welcome: 'Bienvenue', hostname: 'play.example.test' }, 'PUT'),
+    params(),
+  );
+  assert.equal(response.status, 200);
+  const { session } = await response.json();
+  assert.equal(session.name, 'Nouveau nom');
+  assert.equal(session.slug, 'nouveau-nom-1');
+  assert.equal(session.welcome, 'Bienvenue');
+  assert.equal(session.hostname, 'play.example.test');
+  for (const id of ['owner', 'collaborator', 'admin'])
+    assert.ok(
+      mounts.get(id).virtual_folders.some((folder) => folder.virtual_path === '/nouveau-nom-1'),
+    );
+});
+
+test('a form save rolls back both the rename and other settings when SFTP fails', async () => {
+  failUser = 'collaborator';
+  const response = await settings.PUT(
+    request({ name: 'Annulé', welcome: 'Ne doit pas être enregistré' }, 'PUT'),
+    params(),
+  );
+  assert.equal(response.status, 502);
+  assert.equal(sessions[0].name, 'Ancien nom');
+  assert.equal(sessions[0].welcome, undefined);
+  assert.ok(
+    mounts.get('owner').virtual_folders.some((folder) => folder.virtual_path === '/ancien-nom'),
+  );
+});
+
+test('invalid form settings cannot partially rename a session', async () => {
+  const response = await settings.PUT(
+    request({ name: 'Nouveau nom', minecraft: '' }, 'PUT'),
+    params(),
+  );
+  assert.equal(response.status, 400);
+  assert.equal(sessions[0].name, 'Ancien nom');
+  assert.equal(mounts.size, 0);
 });
 test('rename rolls back the DB and restores already changed mounts when SFTP fails', async () => {
   failUser = 'collaborator';
@@ -362,4 +410,72 @@ test('an unrelated admin transfers the actual owner membership instead of creati
     members.some((m) => m.userId === 'admin'),
     false,
   );
+});
+
+test('collaborator selection uses the exact Discord account despite duplicate or renamed usernames', async () => {
+  users.find((u) => u.id === 'stranger').discordId = '123456789012345678';
+  users.find((u) => u.id === 'stranger').username = 'same.name';
+  users.find((u) => u.id === 'collaborator').username = 'same.name';
+  const response = await collaborators.POST(
+    request({ discordId: '123456789012345678', username: 'forged-name' }),
+    params(),
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).collaborator.id, 'stranger');
+  assert.equal(
+    members.filter((m) => m.sessionId === 'session-a' && m.userId === 'stranger').length,
+    1,
+  );
+  assert.equal(mounts.get('stranger').virtual_folders.length, 2);
+  assert.equal(
+    (await collaborators.POST(request({ discordId: '123456789012345678' }), params())).status,
+    400,
+  );
+});
+
+test('collaborator addition validates the selected registered account and owner permission', async () => {
+  const before = structuredClone(members);
+  for (const body of [
+    { username: 'someone' },
+    { discordId: 'x'.repeat(18) },
+    { discordId: 123 },
+    { discordId: '123456789012345678' },
+  ]) {
+    assert.ok([400, 404].includes((await collaborators.POST(request(body), params())).status));
+  }
+  for (const [actor, status] of [
+    [null, 401],
+    ['collaborator', 403],
+    ['stranger', 403],
+  ]) {
+    currentUser = users.find((u) => u.id === actor) ?? null;
+    assert.equal(
+      (await collaborators.POST(request({ discordId: '123456789012345678' }), params())).status,
+      status,
+    );
+  }
+  assert.deepEqual(members, before);
+});
+
+test('a global admin can add a registered collaborator without being a session member', async () => {
+  currentUser = users.find((u) => u.id === 'admin');
+  users.find((u) => u.id === 'stranger').discordId = '123456789012345678';
+  assert.equal(
+    (await collaborators.POST(request({ discordId: '123456789012345678' }), params())).status,
+    200,
+  );
+  assert.equal(
+    members.some((m) => m.sessionId === 'session-a' && m.userId === 'admin'),
+    false,
+  );
+});
+
+test('ownership transfer rejects a forged recipient who is not a collaborator', async () => {
+  const before = structuredClone(members);
+  assert.ok(
+    [400, 404].includes(
+      (await transfer.POST(request({ newOwnerId: 'stranger' }), params())).status,
+    ),
+  );
+  assert.deepEqual(members, before);
 });

@@ -11,6 +11,7 @@ export interface MemberInfo {
   role: 'OWNER' | 'COLLABORATOR';
   user: {
     id: string;
+    discordId: string;
     username: string;
     avatar: string | null;
   };

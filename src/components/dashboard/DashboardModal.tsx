@@ -16,9 +16,9 @@ export function DashboardModalHeader({
 }) {
   return (
     <div className="flex items-center justify-between border-b border-white/10 pb-3">
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {icon}
-        <DashboardModalTitle className="text-base font-bold text-white">
+        <DashboardModalTitle className="break-words text-base font-bold text-white">
           {title}
         </DashboardModalTitle>
       </div>
@@ -26,7 +26,7 @@ export function DashboardModalHeader({
         type="button"
         onClick={onClose}
         aria-label="Fermer"
-        className="text-zinc-500 hover:text-white cursor-pointer"
+        className="shrink-0 text-zinc-500 hover:text-white cursor-pointer"
       >
         ✕
       </button>
@@ -40,11 +40,13 @@ export function DashboardModal({
   onClose,
   className,
   children,
+  descriptionId,
 }: {
   open: boolean;
   onClose: () => void;
   className: string;
   children: ReactNode;
+  descriptionId?: string;
 }) {
   return (
     <Dialog.Root
@@ -56,7 +58,7 @@ export function DashboardModal({
       <Dialog.Portal>
         <Dialog.Backdrop className="dashboard-modal-layer fixed inset-0 bg-black/80 backdrop-blur-sm" />
         <Dialog.Viewport className="dashboard-modal-layer fixed inset-0 overflow-y-auto flex items-center justify-center p-4">
-          <Dialog.Popup className={className} aria-describedby={undefined}>
+          <Dialog.Popup className={className} aria-describedby={descriptionId}>
             {children}
             <Dialog.Close className="sr-only" tabIndex={-1}>
               Fermer la fenêtre
