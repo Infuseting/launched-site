@@ -2,8 +2,12 @@
 @import 'tw-animate-css';
 
 @theme inline {
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-display: var(--font-display), var(--font-sans), system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
@@ -18,6 +22,10 @@
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--primary);
+  --color-status-live: var(--status-live);
+  --color-status-live-bright: var(--status-live-bright);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-thrust: var(--brand-thrust);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -28,33 +36,46 @@
   color-scheme: dark;
   --background: #050505;
   --foreground: #ffffff;
+  --surface-1: #0a0b10;
+  --surface-2: #111218;
   --accent: #2563eb;
   --primary: #2563eb;
+  --primary-glow: rgba(37, 99, 235, 0.22);
   --popover: #111114;
   --muted: #202025;
   --muted-foreground: #a1a1aa;
   --destructive: #f87171;
-  --border: #34343c;
+  --border: #2a2b34;
+  --status-live: #10b981;
+  --status-live-bright: #34d399;
+  --brand-navy: #142447;
+  --brand-thrust: #f56e28;
   --radius: 0.75rem;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
   overflow-x: hidden;
 }
 
-/* Keep modal portals above the navigation; nested popovers are portalled later. */
+.font-display,
+h1,
+h2 {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+}
+
+/* Keep modal portals above navigation and decorative overlays; nested popovers portal later. */
 .dashboard-modal-layer {
   z-index: 50;
 }
 
 html {
-  scroll-padding-top: 7rem;
+  scroll-padding-top: 6rem;
 }
 
-:where(a, button, input, select, textarea):focus-visible {
+:where(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
@@ -89,17 +110,23 @@ html {
   background: var(--border);
 }
 
+/* Inline SVG fractal noise eliminates third-party runtime requests (EU/GDPR & strict CSP). */
 .noise-overlay {
   position: fixed;
   inset: 0;
-  opacity: 0.03;
-  z-index: 50;
+  opacity: 0.02;
+  z-index: 40;
   pointer-events: none;
-  background-image: url('https://grainy-gradients.vercel.app/noise.svg');
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
 }
 
 .glass {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(10, 11, 16, 0.8);
   backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.surface-card {
+  background-color: var(--surface-1);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }

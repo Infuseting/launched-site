@@ -289,3 +289,54 @@ export async function syncSftpUser(params: {
     return false;
   }
 }
+
+/**
+ * Deletes an SFTPGo user account (treats 404 or unconfigured SFTPGo as success).
+ */
+export async function deleteSftpUser(username: string): Promise<boolean> {
+  if (!isSftpConfigured()) return true;
+
+  try {
+    const res = await sftpFetch(`${SFTPGO_API_URL}/users/${encodeURIComponent(username)}`, {
+      method: 'DELETE',
+      headers: await getHeaders(),
+    });
+    if (res.status === 200 || res.status === 204 || res.status === 404) {
+      return true;
+    }
+    console.error(
+      `[SFTPGo] Failed to delete user ${username} (HTTP ${res.status}):`,
+      await res.text(),
+    );
+    return false;
+  } catch (err) {
+    console.error(`[SFTPGo] Failed to delete user ${username}:`, err);
+    return false;
+  }
+}
+
+/**
+ * Deletes an SFTPGo virtual folder for a deleted session (treats 404 as success).
+ */
+export async function deleteSftpFolder(sessionId: string): Promise<boolean> {
+  if (!isSftpConfigured()) return true;
+
+  const folderName = `session_${sessionId}`;
+  try {
+    const res = await sftpFetch(`${SFTPGO_API_URL}/folders/${encodeURIComponent(folderName)}`, {
+      method: 'DELETE',
+      headers: await getHeaders(),
+    });
+    if (res.status === 200 || res.status === 204 || res.status === 404) {
+      return true;
+    }
+    console.error(
+      `[SFTPGo] Failed to delete virtual folder ${folderName} (HTTP ${res.status}):`,
+      await res.text(),
+    );
+    return false;
+  } catch (err) {
+    console.error(`[SFTPGo] Failed to delete virtual folder ${folderName}:`, err);
+    return false;
+  }
+}

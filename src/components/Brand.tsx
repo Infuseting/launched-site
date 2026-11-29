@@ -6,13 +6,11 @@ export default function Brand() {
       <Image
         src="/logo-small.png"
         alt=""
-        width={32}
-        height={32}
-        className="size-8 shrink-0 rounded-md"
+        width={30}
+        height={30}
+        className="size-7 shrink-0 rounded-md"
       />
-      <span>
-        LAUNCHED<span className="text-blue-600">.</span>
-      </span>
+      <span className="font-display font-extrabold tracking-tight">LAUNCHED</span>
     </span>
   );
 }

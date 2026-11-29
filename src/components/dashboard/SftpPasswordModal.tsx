@@ -97,7 +97,6 @@ export const SftpPasswordModal: React.FC<SftpPasswordModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
             className="px-4 py-2 text-zinc-400 hover:text-white transition cursor-pointer"
           >
             Annuler

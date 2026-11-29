@@ -78,3 +78,16 @@ export interface DashboardFormData {
   allowedDiscordUsers: DiscordAccessUser[];
   links: LinkItem[];
 }
+
+export interface LauncherTokenInfo {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface OwnedSessionSummary {
+  id: string;
+  name: string;
+  slug: string;
+  collaboratorsCount: number;
+}

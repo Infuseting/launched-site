@@ -227,7 +227,7 @@ export const CreateOrEditSessionModal: React.FC<CreateOrEditSessionModalProps> =
                   return (
                     <div
                       key={idx}
-                      className="flex items-center gap-2 bg-white/[0.02] border border-white/5 p-2 rounded-lg"
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/[0.02] border border-white/5 p-2 rounded-lg"
                     >
                       <input
                         type="text"
@@ -243,7 +243,7 @@ export const CreateOrEditSessionModal: React.FC<CreateOrEditSessionModalProps> =
                             ),
                           }));
                         }}
-                        className="w-28 bg-white/5 border border-white/10 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500"
+                        className="w-full sm:w-28 min-w-0 bg-white/5 border border-white/10 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500"
                       />
                       <input
                         type="url"
@@ -259,24 +259,25 @@ export const CreateOrEditSessionModal: React.FC<CreateOrEditSessionModalProps> =
                             ),
                           }));
                         }}
-                        className="flex-1 bg-white/5 border border-white/10 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500"
+                        className="min-w-0 flex-1 bg-white/5 border border-white/10 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500"
                       />
                       <div className="px-2 text-zinc-400">
                         {isDiscord ? (
                           <span className="text-[#5865F2] text-[10px] font-medium">Discord</span>
                         ) : (
-                          <Globe className="w-3.5 h-3.5 text-zinc-500" />
+                          <Globe className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
                         )}
                       </div>
                       <button
                         type="button"
+                        aria-label={`Supprimer le lien ${idx + 1}`}
                         onClick={() => {
                           const updated = formData.links.filter((_, i) => i !== idx);
                           setFormData({ ...formData, links: updated });
                         }}
-                        className="text-zinc-500 hover:text-red-400 p-1 cursor-pointer"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500 hover:text-red-400 p-1 cursor-pointer"
                       >
-                        ✕
+                        <span aria-hidden="true">✕</span>
                       </button>
                     </div>
                   );
@@ -373,7 +374,6 @@ export const CreateOrEditSessionModal: React.FC<CreateOrEditSessionModalProps> =
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            aria-label="Fermer"
             className="px-4 py-2 text-zinc-400 hover:text-white cursor-pointer"
           >
             Annuler

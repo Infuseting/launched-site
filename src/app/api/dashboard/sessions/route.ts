@@ -10,6 +10,7 @@ import { accessEntries } from '@/lib/launcher-auth';
 import { ensureSessionDirectories } from '@/lib/sftpgo';
 import { sessionSlug } from '@/lib/session-name';
 import { ensureUserSftpCredentials, resyncUserSftp, resyncAdminSftp } from '@/lib/sftp-credentials';
+import { invalidatePublicSessionsCache } from '@/lib/public-sessions';
 
 export async function POST(request: Request) {
   return withAuth(request, async (initialUser) => {
@@ -100,6 +101,7 @@ export async function POST(request: Request) {
 
     // Resync user's SFTP folders
     await Promise.all([resyncUserSftp(user), resyncAdminSftp()]);
+    invalidatePublicSessionsCache();
 
     return NextResponse.json({ success: true, session });
   });

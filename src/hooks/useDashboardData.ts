@@ -1,10 +1,17 @@
-import { authFetch, consumeTokenFromUrl, errorMessage } from '@/lib/browser-auth';
+import { authFetch, clearStoredToken, consumeTokenFromUrl, errorMessage } from '@/lib/browser-auth';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { presenceFormValue } from '@/components/session-discord-presence';
 import type { DiscordAccessUser } from '@/components/discord-user-select';
 import type { SessionPresence } from '@/lib/discord-presence';
-import type { DashboardFormData, DashboardUser, SessionData } from '@/types/dashboard';
+import type {
+  DashboardFormData,
+  DashboardUser,
+  LauncherTokenInfo,
+  OwnedSessionSummary,
+  SessionData,
+} from '@/types/dashboard';
 import { parseSessionName } from '@/lib/session-name';
+import { resolveLoader } from '@/lib/public-sessions';
 import { useAppDialogs } from '@/components/AppDialogProvider';
 
 export function useDashboardData() {
@@ -54,6 +61,36 @@ export function useDashboardData() {
   const [collabError, setCollabError] = useState<string | null>(null);
   const [transferUserId, setTransferUserId] = useState('');
 
+  // RGPD & Launcher tokens state
+  const [tokens, setTokens] = useState<LauncherTokenInfo[]>([]);
+  const [tokensLoading, setTokensLoading] = useState(false);
+  const [revokingTokenId, setRevokingTokenId] = useState<string | null>(null);
+  const [exportingData, setExportingData] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [ownedSessionsConflict, setOwnedSessionsConflict] = useState<OwnedSessionSummary[] | null>(
+    null,
+  );
+
+  const fetchTokens = useCallback(async (signal?: AbortSignal) => {
+    setTokensLoading(true);
+    try {
+      const response = await authFetch('/api/dashboard/me/tokens', { signal });
+      if (signal?.aborted) return;
+      if (response.ok) {
+        const json = await response.json();
+        if (!signal?.aborted && Array.isArray(json.tokens)) {
+          setTokens(json.tokens);
+        }
+      }
+    } catch {
+      // Non-fatal; section shows empty or previous state cleanly.
+    } finally {
+      if (!signal?.aborted) setTokensLoading(false);
+    }
+  }, []);
+
   const fetchDashboardData = useCallback(
     (signal?: AbortSignal) =>
       authFetch('/api/dashboard/me', { headers: { Accept: 'application/json' }, signal })
@@ -63,11 +100,15 @@ export function useDashboardData() {
           setAuthError(new URLSearchParams(window.location.search).get('error'));
           if (response.status === 401) {
             setData(null);
+            setTokens([]);
             return;
           }
           if (!response.ok) throw new Error('Erreur lors du chargement');
           const json = await response.json();
-          if (!signal?.aborted) setData(json);
+          if (!signal?.aborted) {
+            setData(json);
+            void fetchTokens(signal);
+          }
         })
         .catch((error: unknown) => {
           if (!signal?.aborted)
@@ -76,7 +117,7 @@ export function useDashboardData() {
         .finally(() => {
           if (!signal?.aborted) setLoading(false);
         }),
-    [],
+    [fetchTokens],
   );
 
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -343,18 +384,9 @@ export function useDashboardData() {
 
   const openEdit = (s: SessionData) => {
     setSessionError(null);
-    let loader = 'vanilla';
-    let version = '';
-    if (s.fabric) {
-      loader = 'fabric';
-      version = s.fabric;
-    } else if (s.forge) {
-      loader = 'forge';
-      version = s.forge;
-    } else if (s.neoforge) {
-      loader = 'neoforge';
-      version = s.neoforge;
-    }
+    const resolved = resolveLoader(s);
+    const loader = resolved.loader;
+    const version = resolved.loaderVersion ?? '';
 
     setFormData({
       name: s.name,
@@ -401,6 +433,124 @@ export function useDashboardData() {
       links: [{ name: 'Discord', url: '', icon: '' }],
     });
     setCreateModalOpen(true);
+  };
+
+  const handleRevokeToken = async (tokenId: string) => {
+    if (
+      !(await confirmAction({
+        title: 'Révoquer cet appareil',
+        message:
+          'Le launcher connecté avec ce jeton devra se reconnecter avec Discord lors de son prochain démarrage.',
+        confirmLabel: 'Révoquer',
+        destructive: true,
+      }))
+    ) {
+      return;
+    }
+
+    setRevokingTokenId(tokenId);
+    try {
+      const response = await authFetch(`/api/dashboard/me/tokens/${encodeURIComponent(tokenId)}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        throw new Error(json.error || 'Impossible de révoquer cet appareil');
+      }
+      setTokens((prev) => prev.filter((item) => item.id !== tokenId));
+    } catch (err) {
+      await showMessage(errorMessage(err, 'Action impossible'), 'Révocation impossible');
+    } finally {
+      setRevokingTokenId(null);
+    }
+  };
+
+  const handleRevokeAllTokens = async () => {
+    if (
+      !(await confirmAction({
+        title: 'Déconnecter tous les launchers',
+        message:
+          'Tous les jetons desktop enregistrés seront révoqués immédiatement. Votre session web actuelle reste ouverte.',
+        confirmLabel: 'Tout révoquer',
+        destructive: true,
+      }))
+    ) {
+      return;
+    }
+
+    setRevokingTokenId('all');
+    try {
+      const response = await authFetch('/api/dashboard/me/tokens', { method: 'DELETE' });
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        throw new Error(json.error || 'Impossible de révoquer les jetons');
+      }
+      setTokens([]);
+    } catch (err) {
+      await showMessage(errorMessage(err, 'Action impossible'), 'Révocation impossible');
+    } finally {
+      setRevokingTokenId(null);
+    }
+  };
+
+  const handleExportData = async () => {
+    setExportingData(true);
+    try {
+      const response = await authFetch('/api/dashboard/me/export');
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        throw new Error(json.error || 'Exportation impossible');
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `launched-export-${data?.user.username ?? 'compte'}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      await showMessage(errorMessage(err, 'Impossible de télécharger vos données'), 'Export RGPD');
+    } finally {
+      setExportingData(false);
+    }
+  };
+
+  const handleDeleteAccount = async ({
+    confirmUsername,
+    deleteOwnedSessions,
+  }: {
+    confirmUsername: string;
+    deleteOwnedSessions: boolean;
+  }) => {
+    setDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      const response = await authFetch('/api/dashboard/me', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confirmUsername,
+          ownedSessionsPolicy: deleteOwnedSessions ? 'delete' : 'abort',
+        }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (response.status === 409 && json.code === 'OWNED_SESSIONS_EXIST') {
+        setOwnedSessionsConflict(Array.isArray(json.ownedSessions) ? json.ownedSessions : []);
+        setDeleteError(json.error || 'Vous possédez encore des sessions.');
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(json.error || 'Impossible de supprimer le compte');
+      }
+      clearStoredToken();
+      window.location.assign(new URL('/?deleted=1', window.location.origin).href);
+    } catch (err) {
+      setDeleteError(errorMessage(err, 'Impossible de supprimer le compte'));
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   return {
@@ -452,5 +602,31 @@ export function useDashboardData() {
     handleTransferOwnership,
     openEdit,
     openCreate,
+    tokens,
+    tokensLoading,
+    revokingTokenId,
+    handleRevokeToken,
+    handleRevokeAllTokens,
+    exportingData,
+    handleExportData,
+    deleteModalOpen,
+    setDeleteModalOpen: (open: boolean) => {
+      if (!open) {
+        setDeleteError(null);
+        setOwnedSessionsConflict(null);
+      }
+      setDeleteModalOpen(open);
+    },
+    deletingAccount,
+    deleteError,
+    ownedSessionsConflict,
+    handleDeleteAccount,
+    searchUsers: async (query: string, signal: AbortSignal) => {
+      const res = await authFetch(`/api/dashboard/users?q=${encodeURIComponent(query)}`, {
+        signal,
+      });
+      if (!res.ok) throw new Error('Recherche indisponible');
+      return res.json();
+    },
   };
 }

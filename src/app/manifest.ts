@@ -4,10 +4,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Launched',
     short_name: 'Launched',
+    description:
+      'Hub Minecraft multi-instances avec dédoublonnement intelligent du disque, connexion Microsoft OAuth2 et espace créateur SFTP.',
     lang: 'fr',
     start_url: '/',
     display: 'browser',
-    background_color: '#142447',
+    background_color: '#050505',
     theme_color: '#142447',
     icons: [
       { src: '/branding/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

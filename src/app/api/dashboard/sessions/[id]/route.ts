@@ -12,6 +12,7 @@ import { getSessionPhysicalPath } from '@/lib/sftpgo';
 import { resyncUserSftp, resyncAdminSftp } from '@/lib/sftp-credentials';
 import { parseSessionName } from '@/lib/session-name';
 import { renameSession, RenamePermissionError, RenameSyncError } from '@/lib/session-rename';
+import { invalidatePublicSessionsCache } from '@/lib/public-sessions';
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -81,6 +82,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       const updated = renaming
         ? await renameSession(id, name, user.id, data)
         : await prisma.session.update({ where: { id }, data });
+      invalidatePublicSessionsCache();
       return NextResponse.json({ success: true, session: updated });
     } catch (error) {
       if (error instanceof RenamePermissionError)
@@ -120,6 +122,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     // Resync SFTP for each impacted member
     await Promise.all([...members.map((m) => resyncUserSftp(m.user)), resyncAdminSftp()]);
+    invalidatePublicSessionsCache();
 
     return NextResponse.json({ success: true });
   });

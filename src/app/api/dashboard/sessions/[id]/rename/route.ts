@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { parseSessionName } from '@/lib/session-name';
 import { withSessionOwner } from '@/lib/api/middleware';
 import { renameSession, RenameSyncError, RenamePermissionError } from '@/lib/session-rename';
+import { invalidatePublicSessionsCache } from '@/lib/public-sessions';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -10,6 +11,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const name = parseSessionName(body?.name);
     try {
       const session = await renameSession(id, name, user.id);
+      invalidatePublicSessionsCache();
       return NextResponse.json({ success: true, session });
     } catch (error) {
       if (error instanceof RenamePermissionError)

@@ -25,9 +25,13 @@ const players = [
 let currentUser = null;
 let calls = 0;
 let unavailable = false;
+let membershipCount = 0;
 globalThis.__discordSearch = {
   currentUser: () => currentUser,
   prisma: {
+    sessionMember: {
+      count: async () => membershipCount,
+    },
     user: {
       findMany: async ({ where, select, take }) => {
         calls++;
@@ -53,6 +57,8 @@ let source = await readFile(
 for (const [name, replacement] of Object.entries({
   'next/server': 'export const NextResponse={json:(body,options)=>Response.json(body,options)};',
   '@/lib/auth': 'export const getCurrentUser=async()=>globalThis.__discordSearch.currentUser();',
+  '@/lib/http-headers':
+    "export const PRIVATE_SESSION_HEADERS={ 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie' };",
   '@/lib/prisma': 'export const prisma=globalThis.__discordSearch.prisma;',
 }))
   source = source.replace(`from '${name}'`, `from '${virtual(replacement)}'`);
@@ -110,4 +116,25 @@ test('large directories are bounded and failures remain private', async () => {
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   unavailable = false;
+});
+
+test('player accounts and zero-quota creators without memberships cannot enumerate users', async () => {
+  currentUser = { id: 'player-1', role: 'PLAYER', sessionLimit: 0 };
+  assert.equal((await search('alice')).status, 403);
+
+  currentUser = { id: 'creator-0', role: 'CREATOR', sessionLimit: 0 };
+  membershipCount = 0;
+  assert.equal((await search('alice')).status, 403);
+
+  membershipCount = 1;
+  assert.equal((await search('alice')).status, 200);
+
+  const prevCurrentUser = globalThis.__discordSearch.currentUser;
+  globalThis.__discordSearch.currentUser = () => {
+    const err = new Error('Storage down');
+    err.name = 'AuthenticationStorageError';
+    throw err;
+  };
+  assert.equal((await search('alice')).status, 503);
+  globalThis.__discordSearch.currentUser = prevCurrentUser;
 });
