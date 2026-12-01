@@ -26,6 +26,16 @@ Le fichier `.env.example` décrit les variables attendues. Ne pas réutiliser se
 de démonstration en production. Le secret JWT chiffre aussi les identifiants SFTP
 historiques : une rotation doit prendre en compte les données déjà stockées.
 
+Le logo et l'icône du navigateur suivent chaque année le calendrier local du visiteur :
+hiver en décembre, Halloween en octobre, Pâques pendant tout avril, anniversaire le
+28 juin et Saint-Valentin le 14 février. Le logo habituel revient automatiquement
+hors de ces périodes, même dans un onglet resté ouvert (actualisation chaque minute
+et au retour dans l'onglet). La fusée d'origine est conservée sous les décorations SVG.
+En développement, `/?season=normal|winter|halloween|easter|birthday|valentine` permet
+de prévisualiser chaque variante (choisir une seule valeur après `season=`).
+Les anciens paramètres `/?winter=1` et `/?winter=0` restent disponibles.
+Tous ces paramètres de prévisualisation sont ignorés en production.
+
 La connexion Discord demande `identify guilds.join` et ajoute automatiquement
 l’utilisateur au serveur officiel, depuis le site comme depuis le launcher.
 Configurer `DISCORD_BOT_TOKEN` côté serveur avant activation : consulter

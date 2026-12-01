@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
+import SeasonalLogoDecoration from '@/components/seasonal/SeasonalLogoDecoration';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -181,13 +182,16 @@ export default function HeroLauncherPreview({
         {/* Authentic Tauri TitleBar */}
         <div className="relative z-30 flex h-8 w-full items-center justify-between border-b border-white/5 bg-neutral-950/90 backdrop-blur-xl select-none">
           <div className="flex items-center gap-2 px-3">
-            <Image
-              src="/logo-small.png"
-              alt=""
-              width={18}
-              height={18}
-              className="size-4 object-contain"
-            />
+            <span className="relative inline-flex size-4">
+              <Image
+                src="/logo-small.png"
+                alt=""
+                width={18}
+                height={18}
+                className="size-4 object-contain"
+              />
+              <SeasonalLogoDecoration />
+            </span>
             <span className="text-[11px] font-black uppercase tracking-[0.18em] text-white/50">
               {copy.windowTitle}
             </span>

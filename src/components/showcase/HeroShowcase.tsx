@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Download, Server } from 'lucide-react';
 import HeroLauncherPreview from '@/components/showcase/HeroLauncherPreview';
+import SeasonalLogoDecoration from '@/components/seasonal/SeasonalLogoDecoration';
 import { useOSDetection } from '@/hooks/useOSDetection';
 import { resolveDownloadForOs, type GitHubRelease } from '@/lib/github';
 import { PUBLIC_ROUTES } from '@/lib/i18n/routes';
@@ -31,14 +32,17 @@ export default function HeroShowcase({
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-5 space-y-6">
           <div className="flex items-center gap-3.5">
-            <Image
-              src="/logo.png"
-              alt="Launched"
-              width={48}
-              height={48}
-              preload={true}
-              className="size-12 rounded-xl border border-white/10 bg-brand-navy p-0.5"
-            />
+            <span className="relative inline-flex">
+              <Image
+                src="/logo.png"
+                alt="Launched"
+                width={48}
+                height={48}
+                preload={true}
+                className="size-12 rounded-xl border border-white/10 bg-brand-navy p-0.5"
+              />
+              <SeasonalLogoDecoration />
+            </span>
             {release && <span className="text-xs font-mono text-zinc-400">{release.version}</span>}
           </div>
 

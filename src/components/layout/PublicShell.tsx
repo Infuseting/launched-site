@@ -4,6 +4,7 @@ import { PrivacyPreferencesProvider } from '@/components/PrivacyPreferencesProvi
 import PublicFooter from '@/components/layout/PublicFooter';
 import PublicNavbar from '@/components/layout/PublicNavbar';
 import StarfieldBackdrop from '@/components/layout/StarfieldBackdrop';
+import SeasonalFavicon from '@/components/seasonal/SeasonalFavicon';
 import { getDictionary, type Locale } from '@/lib/i18n';
 
 export default function PublicShell({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -13,6 +14,7 @@ export default function PublicShell({ locale, children }: { locale: Locale; chil
     <AppDialogProvider>
       <PrivacyPreferencesProvider locale={locale} copy={dict.privacyNotice}>
         <StarfieldBackdrop />
+        <SeasonalFavicon />
         <PublicNavbar locale={locale} copy={dict.nav} />
         <div className="relative z-10 flex flex-1 flex-col">{children}</div>
         <PublicFooter locale={locale} copy={dict.footer} />
