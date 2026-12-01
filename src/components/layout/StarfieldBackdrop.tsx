@@ -2,6 +2,14 @@
 
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { useLogoSeason } from '@/hooks/useLogoSeason';
+import {
+  createSeasonalCanvasState,
+  drawSeasonalCanvasLayer,
+  getBackdropGradient,
+  getStarColors,
+} from '@/components/seasonal/starfield-season';
+import { SeasonalPassingBat } from '@/components/seasonal/SeasonalAccents';
 
 interface Star {
   x: number;
@@ -14,16 +22,12 @@ interface Star {
   color: string;
 }
 
-const STAR_COLORS = [
-  '255, 255, 255',
-  '255, 255, 255',
-  '255, 255, 255',
-  '191, 219, 254', // cool starlight
-  '147, 197, 253', // blue giant tint
-  '254, 215, 170', // subtle rocket-ember star
-];
-
-function createStars(count: number, width: number, height: number): Star[] {
+function createStars(
+  count: number,
+  width: number,
+  height: number,
+  palette: readonly string[],
+): Star[] {
   // Deterministic pseudo-random distribution so starfield never flickers on re-render.
   let seed = 42197;
   const next = () => {
@@ -41,14 +45,15 @@ function createStars(count: number, width: number, height: number): Star[] {
       phase: next() * Math.PI * 2,
       speed: 0.4 + next() * 1.1,
       depth: 0.03 + next() * 0.1,
-      color: STAR_COLORS[Math.floor(next() * STAR_COLORS.length)],
+      color: palette[Math.floor(next() * palette.length)],
     };
   });
 }
 
 export default function StarfieldBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(useReducedMotion());
+  const season = useLogoSeason();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -56,10 +61,12 @@ export default function StarfieldBackdrop() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const palette = getStarColors(season);
     let width = window.innerWidth;
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let stars = createStars(width < 640 ? 75 : 135, width, height);
+    let stars = createStars(width < 640 ? 75 : 135, width, height, palette);
+    let seasonalState = createSeasonalCanvasState(season, width, height);
     let rafId = 0;
 
     const resize = () => {
@@ -71,7 +78,8 @@ export default function StarfieldBackdrop() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      stars = createStars(width < 640 ? 75 : 135, width, height);
+      stars = createStars(width < 640 ? 75 : 135, width, height, palette);
+      seasonalState = createSeasonalCanvasState(season, width, height);
     };
 
     const draw = (timeMs: number) => {
@@ -97,6 +105,8 @@ export default function StarfieldBackdrop() {
           ctx.fillRect(star.x - 0.35, py - 3.5, 0.7, 7);
         }
       }
+
+      drawSeasonalCanvasLayer(ctx, season, seasonalState, t, width, height, scrollY, reducedMotion);
     };
 
     resize();
@@ -108,31 +118,45 @@ export default function StarfieldBackdrop() {
     };
     window.addEventListener('resize', handleResize);
 
-    if (!reducedMotion) {
+    const startLoop = () => {
+      if (reducedMotion || document.hidden || rafId) return;
       const tick = (now: number) => {
         draw(now);
         rafId = window.requestAnimationFrame(tick);
       };
       rafId = window.requestAnimationFrame(tick);
-    }
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    startLoop();
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, season]);
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
       {/* Subtle deep-space atmospheric glow anchored around the #142447 midnight navy and royal blue brand */}
       <div
-        className="absolute inset-0"
+        className="absolute inset-0 transition-opacity duration-500"
         style={{
-          background:
-            'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(20, 36, 71, 0.55) 0%, rgba(37, 99, 235, 0.09) 42%, transparent 72%), radial-gradient(circle at 86% 24%, rgba(37, 99, 235, 0.08) 0%, transparent 40%), radial-gradient(circle at 14% 78%, rgba(16, 185, 129, 0.05) 0%, transparent 45%)',
+          background: getBackdropGradient(season),
         }}
       />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      {season === 'halloween' && !reducedMotion && <SeasonalPassingBat />}
     </div>
   );
 }

@@ -3,6 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import SeasonalLogoDecoration from '@/components/seasonal/SeasonalLogoDecoration';
+import {
+  PixelHeartSvg,
+  SeasonalBurstLayer,
+  SeasonalEasterEgg,
+  SeasonalFrostRim,
+  SeasonalSpiderweb,
+} from '@/components/seasonal/SeasonalAccents';
+import { useLogoSeason } from '@/hooks/useLogoSeason';
+import { useSeasonalBurst } from '@/hooks/useSeasonalBurst';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -95,6 +104,10 @@ export default function HeroLauncherPreview({
   publicSessions?: PublicSession[];
 }) {
   const reducedMotion = useReducedMotion();
+  const season = useLogoSeason();
+  const playBurst = useSeasonalBurst(season);
+  const steveBurst = useSeasonalBurst(season);
+  const settingsSteveBurst = useSeasonalBurst(season);
   const [view, setView] = useState<ScreenView>('main');
   const [sessionIndex, setSessionIndex] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -178,7 +191,11 @@ export default function HeroLauncherPreview({
 
   return (
     <div className="relative w-full space-y-3">
+      {season === 'easter' && (
+        <SeasonalEasterEgg variant="lavender" className="absolute -top-3 right-12 z-40" />
+      )}
       <div className="relative overflow-hidden rounded-xl border border-white/10 bg-neutral-950 shadow-[0_28px_80px_rgba(0,0,0,0.85)]">
+        {season === 'winter' && <SeasonalFrostRim variant="card" />}
         {/* Authentic Tauri TitleBar */}
         <div className="relative z-30 flex h-8 w-full items-center justify-between border-b border-white/5 bg-neutral-950/90 backdrop-blur-xl select-none">
           <div className="flex items-center gap-2 px-3">
@@ -215,6 +232,9 @@ export default function HeroLauncherPreview({
           aria-labelledby={tabId(view)}
           className="relative h-[400px] sm:h-[430px] w-full overflow-hidden bg-neutral-950 select-none"
         >
+          {season === 'halloween' && (
+            <SeasonalSpiderweb className="absolute top-0 right-0 z-30 size-12" />
+          )}
           {/* MainScreen Immersive Background & Vignettes */}
           <div className="pointer-events-none absolute inset-0 z-0">
             <Image
@@ -234,39 +254,50 @@ export default function HeroLauncherPreview({
             <div className="relative z-10 flex h-full w-full flex-col justify-between">
               {/* TopBar: Left Minecraft Account capsule + Right Settings button */}
               <div className="flex items-center justify-between p-5 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setView('settings')}
-                  className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-neutral-900/70 px-3 py-2 text-left backdrop-blur-2xl transition hover:border-white/20 hover:bg-neutral-800/80 cursor-pointer shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+                <div
+                  className="relative"
+                  onMouseEnter={() => steveBurst.trigger('valentine', 'preview-steve', 3)}
                 >
-                  <div className="flex size-9 items-center justify-center rounded-xl border border-white/10 bg-neutral-800">
-                    <div
-                      className="relative size-6 rounded-[3px] bg-amber-300 border border-black/30 overflow-hidden"
-                      aria-hidden="true"
-                    >
-                      <div className="h-1.5 w-full bg-amber-950" />
-                      <div className="mt-1 flex justify-between px-1">
-                        <span className="h-1 w-1 bg-indigo-950" />
-                        <span className="h-1 w-1 bg-indigo-950" />
-                      </div>
-                      <div className="mx-auto mt-0.5 h-1 w-2 bg-amber-800/80" />
-                    </div>
-                  </div>
-                  <div className="pr-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold tracking-tight text-white group-hover:text-emerald-300 transition-colors">
-                        Infuseting
-                      </span>
-                      <ShieldCheck
-                        className="size-3.5 text-emerald-400 opacity-85"
+                  <button
+                    type="button"
+                    onClick={() => setView('settings')}
+                    className="group relative flex items-center gap-3 rounded-2xl border border-white/10 bg-neutral-900/70 px-3 py-2 text-left backdrop-blur-2xl transition hover:border-white/20 hover:bg-neutral-800/80 cursor-pointer shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+                  >
+                    <div className="flex size-9 items-center justify-center rounded-xl border border-white/10 bg-neutral-800">
+                      <div
+                        className="relative size-6 rounded-[3px] bg-amber-300 border border-black/30 overflow-hidden"
                         aria-hidden="true"
-                      />
+                      >
+                        <div className="h-1.5 w-full bg-amber-950" />
+                        <div className="mt-1 flex justify-between px-1">
+                          <span className="h-1 w-1 bg-indigo-950" />
+                          <span className="h-1 w-1 bg-indigo-950" />
+                        </div>
+                        <div className="mx-auto mt-0.5 h-1 w-2 bg-amber-800/80" />
+                      </div>
                     </div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/40">
-                      {copy.accountSubtitle}
-                    </span>
-                  </div>
-                </button>
+                    <div className="pr-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold tracking-tight text-white group-hover:text-emerald-300 transition-colors">
+                          Infuseting
+                        </span>
+                        <ShieldCheck
+                          className="size-3.5 text-emerald-400 opacity-85"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/40">
+                        {copy.accountSubtitle}
+                      </span>
+                    </div>
+                  </button>
+                  {season === 'valentine' && (
+                    <>
+                      <PixelHeartSvg className="pointer-events-none absolute -top-1.5 -right-1.5 size-3.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" />
+                      <SeasonalBurstLayer bursts={steveBurst.bursts} />
+                    </>
+                  )}
+                </div>
 
                 <button
                   type="button"
@@ -361,7 +392,11 @@ export default function HeroLauncherPreview({
                 </div>
 
                 {/* Hero Play / Syncing button */}
-                <div className="w-full max-w-[300px]">
+                <div
+                  className="relative w-full max-w-[300px]"
+                  onMouseEnter={() => playBurst.trigger('winter', 'preview-play', 4)}
+                >
+                  {season === 'winter' && <SeasonalBurstLayer bursts={playBurst.bursts} />}
                   <button
                     type="button"
                     disabled={syncing}
@@ -578,9 +613,17 @@ export default function HeroLauncherPreview({
               <div className="flex-1 overflow-y-auto p-5 flex flex-col justify-between gap-4">
                 <div className="flex items-center gap-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                   <div
-                    className="flex h-28 w-24 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-neutral-900"
+                    onClick={() =>
+                      settingsSteveBurst.trigger('valentine', 'preview-steve-settings', 3)
+                    }
+                    className={`relative flex h-28 w-24 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-neutral-900 ${
+                      season === 'valentine' ? 'cursor-pointer' : ''
+                    }`}
                     aria-hidden="true"
                   >
+                    {season === 'valentine' && (
+                      <SeasonalBurstLayer bursts={settingsSteveBurst.bursts} />
+                    )}
                     <div className="size-7 rounded-[2px] border border-white/20 bg-amber-300 relative">
                       <div className="h-2 w-full bg-amber-950" />
                       <div className="mt-1 flex justify-between px-1.5">

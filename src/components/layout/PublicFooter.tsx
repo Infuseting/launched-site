@@ -3,6 +3,14 @@
 import Link from 'next/link';
 import Brand from '@/components/Brand';
 import { usePrivacyPreferences } from '@/components/PrivacyPreferencesProvider';
+import {
+  SeasonalEasterEgg,
+  SeasonalEasterGrass,
+  SeasonalFooterEyes,
+  SeasonalFrostRim,
+  SeasonalSpiderweb,
+} from '@/components/seasonal/SeasonalAccents';
+import { useLogoSeason } from '@/hooks/useLogoSeason';
 import { PUBLIC_ROUTES } from '@/lib/i18n/routes';
 import type { Dictionary, Locale } from '@/lib/i18n/types';
 import { DISCORD_INVITE_URL, GITHUB_REPO_URL } from '@/lib/site';
@@ -15,9 +23,23 @@ export default function PublicFooter({
   copy: Dictionary['footer'];
 }) {
   const { openPreferences } = usePrivacyPreferences();
+  const season = useLogoSeason();
 
   return (
     <footer className="relative z-10 border-t border-white/10 bg-[#050505]">
+      {season === 'winter' && <SeasonalFrostRim variant="footer" />}
+      {season === 'halloween' && (
+        <>
+          <SeasonalSpiderweb className="absolute top-0 right-0 z-20 size-14" />
+          <SeasonalFooterEyes />
+        </>
+      )}
+      {season === 'easter' && (
+        <>
+          <SeasonalEasterEgg variant="mint" className="absolute -top-3 left-10 z-20" />
+          <SeasonalEasterGrass />
+        </>
+      )}
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           <div className="space-y-3">

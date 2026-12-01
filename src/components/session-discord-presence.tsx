@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import {
   Field,
   FieldDescription,
@@ -9,7 +9,11 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import type { DiscordPresence, SessionPresence } from '@/lib/discord-presence';
+import {
+  PRESENCE_VARIABLES,
+  type DiscordPresence,
+  type SessionPresence,
+} from '@/lib/discord-presence';
 
 export type PresenceFormValue = {
   mode: 'default' | SessionPresence['mode'];
@@ -74,12 +78,25 @@ export function SessionDiscordPresence({
   value: PresenceFormValue;
   onChange: (value: PresenceFormValue) => void;
 }) {
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const { mode, config } = value;
   const { activity } = config;
   const setConfig = (update: Partial<DiscordPresence>) =>
     onChange({ mode, config: { ...config, ...update } });
   const setActivity = (update: Partial<DiscordPresence['activity']>) =>
     setConfig({ activity: { ...activity, ...update } });
+
+  function copyVariable(token: string) {
+    void navigator.clipboard?.writeText(token).then(
+      () => {
+        setCopiedToken(token);
+        window.setTimeout(() => {
+          setCopiedToken((current) => (current === token ? null : current));
+        }, 1500);
+      },
+      () => {},
+    );
+  }
 
   return (
     <FieldSet className="rounded-xl border border-border p-4">
@@ -113,6 +130,31 @@ export function SessionDiscordPresence({
         </Field>
         {mode === 'custom' && (
           <FieldGroup>
+            <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-xs">
+              <p className="font-medium text-foreground">Variables disponibles</p>
+              <p className="mt-1 text-muted-foreground">
+                Insérez ces variables dans les textes, URLs ou champs d’image (cliquez pour copier).
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {PRESENCE_VARIABLES.map((variable) => (
+                  <li key={variable.token}>
+                    <button
+                      type="button"
+                      onClick={() => copyVariable(variable.token)}
+                      title={`${variable.description} — Cliquer pour copier`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background/80 px-2 py-1 text-[11px] transition hover:border-foreground/30 hover:bg-background cursor-pointer"
+                    >
+                      <code className="font-mono font-medium text-foreground">
+                        {variable.token}
+                      </code>
+                      <span className="text-muted-foreground">
+                        {copiedToken === variable.token ? 'Copié' : variable.description}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
             <Field>
               <FieldLabel htmlFor="presence-app-id">Identifiant d’application Discord</FieldLabel>
               <Input
@@ -271,7 +313,10 @@ export function SessionDiscordPresence({
             <FieldSet>
               <FieldLegend variant="label">Images et liens</FieldLegend>
               <FieldDescription>
-                Utilisez une clé d’image de votre application Discord ou une URL publique.
+                Utilisez une clé d’image de votre application Discord,{' '}
+                <code className="font-mono">{'{avatar}'}</code> ou une URL publique (ex.{' '}
+                <code className="font-mono">{'https://mc-heads.net/avatar/{player}/64.png'}</code>
+                ).
               </FieldDescription>
               {(['large', 'small'] as const).map((size) => {
                 const image = size === 'large' ? 'Grande image' : 'Petite image';

@@ -1,9 +1,11 @@
+import { SeasonalEasterEgg } from '@/components/seasonal/SeasonalAccents';
 import type { Dictionary } from '@/lib/i18n/types';
 
 export default function FeaturesSection({ copy }: { copy: Dictionary['home']['features'] }) {
   return (
     <section id="features" className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-8">
-      <div className="border-t border-white/10 pt-14 grid grid-cols-1 gap-10 lg:grid-cols-12">
+      <div className="relative border-t border-white/10 pt-14 grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <SeasonalEasterEgg variant="sky" className="absolute -top-3 right-6 z-20" />
         <div className="lg:col-span-4">
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
             {copy.heading}

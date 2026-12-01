@@ -18,6 +18,25 @@ type AssetField =
   'large_image' | 'large_text' | 'large_url' | 'small_image' | 'small_text' | 'small_url';
 export type SessionPresence = { mode: 'custom'; config: DiscordPresence };
 
+export const PRESENCE_VARIABLES = [
+  { token: '{player}', description: 'Pseudo du joueur' },
+  { token: '{uuid}', description: 'UUID du joueur' },
+  { token: '{avatar}', description: 'Tête du skin (champ image)' },
+  { token: '{session}', description: 'Nom de la session' },
+  { token: '{minecraft}', description: 'Version Minecraft' },
+] as const;
+
+const URL_VARIABLES = ['{player}', '{uuid}', '{session}', '{minecraft}'] as const;
+
+function hasAuthorityBraces(text: string): boolean {
+  const schemeEnd = text.indexOf('://');
+  if (schemeEnd === -1) return false;
+  const rest = text.slice(schemeEnd + 3);
+  const pathStart = rest.search(/[/?#]/);
+  const authority = pathStart === -1 ? rest : rest.slice(0, pathStart);
+  return authority.includes('{') || authority.includes('}');
+}
+
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Configuration Rich Presence invalide.');
@@ -46,17 +65,40 @@ function optionalUrl(value: unknown, field: string) {
   const text = optionalText(value, field, 256);
   if (text === undefined) return undefined;
   const invalidUrl = `${field} doit être une URL HTTP ou HTTPS valide.`;
-  if (!/^https?:\/\//i.test(text) || !URL.canParse(text)) throw new Error(invalidUrl);
-  const url = new URL(text);
-  if (url.username || url.password || url.href.length > 256) {
+  if (!/^https?:\/\//i.test(text) || hasAuthorityBraces(text)) {
     throw new Error(invalidUrl);
   }
-  return url.href;
+  let prefix = 'launchedvar';
+  while (text.includes(prefix)) prefix += 'x';
+  let normalizedInput = text;
+  const replacements: [string, string][] = [];
+  URL_VARIABLES.forEach((variable, index) => {
+    if (normalizedInput.includes(variable)) {
+      const placeholder = `${prefix}${index}z`;
+      normalizedInput = normalizedInput.replaceAll(variable, placeholder);
+      replacements.push([placeholder, variable]);
+    }
+  });
+  if (!URL.canParse(normalizedInput)) throw new Error(invalidUrl);
+  const url = new URL(normalizedInput);
+  if (url.username || url.password) {
+    throw new Error(invalidUrl);
+  }
+  let href = url.href;
+  for (const [placeholder, variable] of replacements) {
+    href = href.replaceAll(placeholder, variable);
+  }
+  if (href.length > 256) {
+    throw new Error(invalidUrl);
+  }
+  return href;
 }
 
 function optionalImage(value: unknown, field: string) {
   const text = optionalText(value, field, 256, 1);
-  if (text === undefined || /^[a-z0-9_-]+$/i.test(text)) return text?.toLowerCase();
+  if (text === undefined) return undefined;
+  if (text === '{avatar}') return text;
+  if (/^[a-z0-9_-]+$/i.test(text)) return text.toLowerCase();
   return optionalUrl(text, field);
 }
 
