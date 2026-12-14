@@ -131,13 +131,14 @@ export function getLegalDocument(doc: LegalDocumentKey, locale: Locale): LegalDo
             id: 'data',
             title: '2. Data Collected & Legal Basis',
             paragraphs: [
-              'We apply strict data minimization. Public browsing requires no account and sets no analytics or advertising trackers.',
+              'Public browsing requires no account and sets no advertising or cross-site trackers. Anonymous, aggregated audience and reliability statistics are collected without cookies or persistent identifiers.',
             ],
             bullets: [
               'Discord OAuth2 (identify & guilds.join): Discord ID, username, and avatar hash to authenticate you, enforce private session allowlists, and add your account to the official Launched Discord server (Contract performance / legitimate service operation, Art. 6(1)(b)).',
               'Creator SFTP credentials: generated SFTP username and AES-256-GCM encrypted password managed via SFTPGo when you create or collaborate on sessions.',
               'Launcher sessions: hashed opaque bearer token (SHA-256, never stored in plaintext) when signing in from the desktop launcher.',
               'Microsoft OAuth2 (desktop app only): handled directly between your machine and Microsoft; launched-site never receives or stores your Microsoft tokens.',
+              'Anonymous telemetry (website & desktop launcher): daily aggregated counters (OS, CPU architecture, launcher version, RAM tier, Minecraft version, loader, sync/launch success, crash counts, and page/download totals). Daily unique counts are computed in memory using an ephemeral HMAC-SHA256 salt rotated every 24 hours; IP addresses, user-agents, Discord IDs, and client identifiers are never stored. You can disable launcher telemetry anytime in Settings → General.',
             ],
           },
           {
@@ -195,13 +196,14 @@ export function getLegalDocument(doc: LegalDocumentKey, locale: Locale): LegalDo
           id: 'donnees',
           title: '2. Données collectées et bases légales',
           paragraphs: [
-            'Launched applique le principe de minimisation des données. La navigation sur le site public ne nécessite aucun compte et n’active aucun traceur publicitaire ou analytique.',
+            'Launched applique le principe de minimisation des données. La navigation sur le site public ne nécessite aucun compte et n’active aucun traceur publicitaire ou inter-sites. Des statistiques anonymes et agrégées sont collectées sans cookie ni identifiant persistant.',
           ],
           bullets: [
             'Connexion Discord OAuth2 (scopes identify et guilds.join) : identifiant Discord, nom d’utilisateur et avatar pour vous authentifier, vérifier l’accès aux sessions privées et vous ajouter au serveur Discord officiel Launched (exécution du service demandé, Art. 6.1.b RGPD).',
             'Accès créateur SFTP : identifiant SFTP généré et mot de passe chiffré en AES-256-GCM pour gérer vos dossiers de session sur SFTPGo.',
             'Jetons du launcher desktop : empreinte SHA-256 du jeton de session (jamais conservé en clair côté serveur) et codes PKCE temporaires.',
             'Compte Microsoft / Minecraft : la connexion Microsoft OAuth2 s’effectue exclusivement dans l’application de bureau entre votre poste et Microsoft ; le site web ne reçoit jamais vos jetons Microsoft.',
+            'Statistiques anonymes et agrégées (site web et launcher desktop) : compteurs journaliers sans cookie ni identifiant client (OS, architecture CPU, version du launcher, palier de RAM, version Minecraft, loader, succès/échec de synchronisation, crashs, pages vues et téléchargements). Les utilisateurs uniques par jour sont dédupliqués uniquement en mémoire vive à l’aide d’un sel HMAC-SHA256 éphémère renouvelé toutes les 24 heures : aucune adresse IP, aucun User-Agent, aucun identifiant Discord ni aucun historique individuel n’est conservé. Désactivable à tout moment dans Paramètres → Général du launcher.',
           ],
         },
         {

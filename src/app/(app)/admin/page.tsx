@@ -6,18 +6,8 @@ import { useAppDialogs } from '@/components/AppDialogProvider';
 import Image from 'next/image';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import {
-  Shield,
-  ArrowLeft,
-  RefreshCw,
-  Users,
-  Server,
-  AlertCircle,
-  HardDrive,
-  Search,
-  Check,
-} from 'lucide-react';
-import Brand from '@/components/Brand';
+import { Users, Server, AlertCircle, HardDrive, Search, Check, RefreshCw } from 'lucide-react';
+import AdminHeader from '@/components/admin/AdminHeader';
 
 interface AdminUser {
   id: string;
@@ -156,34 +146,7 @@ export default function AdminPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#050505]/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              aria-label="Retour au tableau de bord"
-              className="rounded-full border border-white/10 bg-white/[0.03] p-2 text-zinc-300 hover:border-white/25 hover:text-white transition"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-            </Link>
-            <Brand />
-            <span className="text-zinc-600 font-mono">/</span>
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-300">
-              <Shield className="size-3.5" aria-hidden="true" />
-              <h1>Administration</h1>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void fetchUsers()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white transition cursor-pointer"
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            <span>Actualiser</span>
-          </button>
-        </div>
-      </header>
+      <AdminHeader activeTab="users" onRefresh={() => void fetchUsers()} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 space-y-8">
         {/* Bento KPI Row */}

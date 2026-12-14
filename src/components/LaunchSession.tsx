@@ -4,14 +4,16 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { Download, Play, Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { sendTelemetry } from '@/lib/telemetry/client';
 
 export default function LaunchSession({ slug }: { slug: string }) {
   const deepLink = `launched://session/${encodeURIComponent(slug)}`;
 
   useEffect(() => {
+    sendTelemetry({ event: 'launch_funnel', sessionSlug: slug, step: 'visit' });
     // Keep the page available if the browser blocks automatic protocol opening.
     window.location.href = deepLink;
-  }, [deepLink]);
+  }, [deepLink, slug]);
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16 sm:px-6">
@@ -34,6 +36,9 @@ export default function LaunchSession({ slug }: { slug: string }) {
         <div className="flex flex-col gap-3">
           <a
             href={deepLink}
+            onClick={() =>
+              sendTelemetry({ event: 'launch_funnel', sessionSlug: slug, step: 'open_launcher' })
+            }
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 px-6 text-sm font-black text-neutral-950 transition hover:brightness-105"
           >
             <Play className="size-4 fill-current" aria-hidden="true" />
@@ -41,7 +46,12 @@ export default function LaunchSession({ slug }: { slug: string }) {
           </a>
 
           <Button asChild size="lg" variant="outline" className="min-h-12 rounded-full">
-            <Link href="/downloads">
+            <Link
+              href="/downloads"
+              onClick={() =>
+                sendTelemetry({ event: 'launch_funnel', sessionSlug: slug, step: 'download_click' })
+              }
+            >
               <Download data-icon="inline-start" aria-hidden="true" />
               Télécharger Launched
             </Link>

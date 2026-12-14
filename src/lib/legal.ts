@@ -38,8 +38,8 @@ export function getLegalConfig(): LegalConfig {
       'Infrastructure hébergée en Union européenne (Unxwares)',
     ),
     hostUrl: readEnv('LEGAL_HOST_URL', 'https://unxwares.com'),
-    lastUpdatedFr: '29 novembre 2026',
-    lastUpdatedEn: 'November 29, 2026',
+    lastUpdatedFr: '14 décembre 2026',
+    lastUpdatedEn: 'December 14, 2026',
   };
 }
 

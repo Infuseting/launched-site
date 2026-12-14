@@ -59,6 +59,21 @@ export async function withAuth(
   }
 }
 
+/**
+ * Ensures the incoming request belongs to a global administrator.
+ */
+export async function withAdmin(
+  request: Request,
+  handler: (user: AuthenticatedUser) => Promise<NextResponse>,
+): Promise<NextResponse> {
+  return withAuth(request, async (user) => {
+    if (user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Admin required' }, { status: 403 });
+    }
+    return handler(user);
+  });
+}
+
 async function withSessionRole(
   request: Request,
   sessionId: string,

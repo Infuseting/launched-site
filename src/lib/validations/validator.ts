@@ -28,6 +28,7 @@ export class ValidationError extends Error {
 export class StringSchemaBuilder implements Schema<string> {
   private minLength?: { len: number; msg?: string };
   private maxLength?: { len: number; msg?: string };
+  private allowedValues?: { values: Set<string>; msg?: string };
   private isTrim = false;
   private defaultValue?: string;
 
@@ -38,6 +39,11 @@ export class StringSchemaBuilder implements Schema<string> {
 
   max(len: number, msg?: string): this {
     this.maxLength = { len, msg };
+    return this;
+  }
+
+  oneOf(values: readonly string[], msg?: string): this {
+    this.allowedValues = { values: new Set(values), msg };
     return this;
   }
 
@@ -76,6 +82,12 @@ export class StringSchemaBuilder implements Schema<string> {
       return {
         success: false,
         error: this.maxLength.msg || `Au maximum ${this.maxLength.len} caractères autorisés`,
+      };
+    }
+    if (this.allowedValues && !this.allowedValues.values.has(val)) {
+      return {
+        success: false,
+        error: this.allowedValues.msg || 'Valeur non autorisée',
       };
     }
     return { success: true, data: val };

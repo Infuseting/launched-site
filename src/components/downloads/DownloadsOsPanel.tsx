@@ -5,6 +5,7 @@ import { Apple, Check, Copy, Download, Monitor, Terminal } from 'lucide-react';
 import { useOSDetection, type OS } from '@/hooks/useOSDetection';
 import { PLATFORM_EXTENSIONS, type GitHubRelease, type GitHubReleaseAsset } from '@/lib/github';
 import type { Dictionary } from '@/lib/i18n/types';
+import { sendTelemetry } from '@/lib/telemetry/client';
 
 function formatBytes(bytes: number, unit: string): string {
   if (!bytes) return '—';
@@ -145,6 +146,13 @@ export default function DownloadsOsPanel({
                     <div key={ext} className="space-y-2">
                       <a
                         href={asset.browser_download_url}
+                        onClick={() =>
+                          sendTelemetry({
+                            event: 'installer_download',
+                            os: platform.id,
+                            extension: ext,
+                          })
+                        }
                         className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-white px-5 py-3 text-sm font-bold text-neutral-950 transition hover:bg-zinc-200"
                       >
                         <span className="inline-flex items-center gap-2">

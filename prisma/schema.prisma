@@ -117,3 +117,114 @@ model SessionLink {
 
   session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 }
+
+model TelemetryDailyOverview {
+  date                DateTime @id @db.Date
+  launcherOpens       Int      @default(0)
+  launcherUniqueUsers Int      @default(0)
+  webPageViews        Int      @default(0)
+  webUniqueVisitors   Int      @default(0)
+  installerDownloads  Int      @default(0)
+  gameLaunches        Int      @default(0)
+  gameExitsNormal     Int      @default(0)
+  gameExitsCrash      Int      @default(0)
+  syncSuccess         Int      @default(0)
+  syncFail            Int      @default(0)
+}
+
+model TelemetryLauncherOpen {
+  id        String   @id @default(uuid())
+  date      DateTime @db.Date
+  os        String
+  arch      String
+  version   String
+  authMode  String
+  ramBucket String
+  count     Int      @default(0)
+
+  @@unique([date, os, arch, version, authMode, ramBucket])
+  @@index([date])
+}
+
+model TelemetrySessionLaunch {
+  id               String   @id @default(uuid())
+  date             DateTime @db.Date
+  sessionSlug      String
+  mcVersion        String
+  loader           String
+  authType         String
+  launchSource     String
+  discordRpcActive Boolean
+  count            Int      @default(0)
+  uniquePlayers    Int      @default(0)
+
+  @@unique([date, sessionSlug, mcVersion, loader, authType, launchSource, discordRpcActive])
+  @@index([date])
+  @@index([sessionSlug, date])
+}
+
+model TelemetrySyncResult {
+  id             String   @id @default(uuid())
+  date           DateTime @db.Date
+  success        Boolean
+  durationBucket String
+  bytesBucket    String
+  count          Int      @default(0)
+
+  @@unique([date, success, durationBucket, bytesBucket])
+  @@index([date])
+}
+
+model TelemetryGameExit {
+  id                 String   @id @default(uuid())
+  date               DateTime @db.Date
+  status             String
+  playDurationBucket String
+  count              Int      @default(0)
+
+  @@unique([date, status, playDurationBucket])
+  @@index([date])
+}
+
+model TelemetryLauncherError {
+  id       String   @id @default(uuid())
+  date     DateTime @db.Date
+  category String
+  count    Int      @default(0)
+
+  @@unique([date, category])
+  @@index([date])
+}
+
+model TelemetryWebPageView {
+  id     String   @id @default(uuid())
+  date   DateTime @db.Date
+  route  String
+  locale String
+  count  Int      @default(0)
+
+  @@unique([date, route, locale])
+  @@index([date])
+}
+
+model TelemetryInstallerDownload {
+  id        String   @id @default(uuid())
+  date      DateTime @db.Date
+  os        String
+  extension String
+  count     Int      @default(0)
+
+  @@unique([date, os, extension])
+  @@index([date])
+}
+
+model TelemetryLaunchFunnel {
+  id          String   @id @default(uuid())
+  date        DateTime @db.Date
+  sessionSlug String
+  step        String
+  count       Int      @default(0)
+
+  @@unique([date, sessionSlug, step])
+  @@index([date])
+}
