@@ -42,21 +42,32 @@ function optionalText(value: unknown, field: string, max = 128, min = 2) {
   return trimmed;
 }
 
+function hasAuthorityBraces(value: string) {
+  const [, rest] = value.split('://');
+  if (!rest) return false;
+  const authority = rest.split(/[/?#]/, 1)[0] ?? rest;
+  return authority.includes('{') || authority.includes('}');
+}
+
 function optionalUrl(value: unknown, field: string) {
   const text = optionalText(value, field, 256);
   if (text === undefined) return undefined;
   const invalidUrl = `${field} doit être une URL HTTP ou HTTPS valide.`;
-  if (!/^https?:\/\//i.test(text) || !URL.canParse(text)) throw new Error(invalidUrl);
+  if (!/^https?:\/\//i.test(text) || hasAuthorityBraces(text) || !URL.canParse(text)) {
+    throw new Error(invalidUrl);
+  }
   const url = new URL(text);
   if (url.username || url.password || url.href.length > 256) {
     throw new Error(invalidUrl);
   }
-  return url.href;
+  return text.includes('{') ? text : url.href;
 }
 
 function optionalImage(value: unknown, field: string) {
   const text = optionalText(value, field, 256, 1);
-  if (text === undefined || /^[a-z0-9_-]+$/i.test(text)) return text?.toLowerCase();
+  if (text === undefined) return undefined;
+  if (/^[a-z0-9_-]+$/i.test(text)) return text.toLowerCase();
+  if (/^\{[a-z0-9_]+\}$/i.test(text)) return text;
   return optionalUrl(text, field);
 }
 
